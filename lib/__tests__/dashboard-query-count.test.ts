@@ -8,7 +8,7 @@ vi.mock("@/lib/prospect-scoring", () => ({
   getProspectScoreBreakdown: () => ({}),
 }));
 
-import { getAllDashboardProspects, getProspectsByStatuses } from "@/lib/dashboard";
+import { getAllDashboardProspects, getPaginatedProspects, getProspectsByStatuses } from "@/lib/dashboard";
 
 const fixture = (id: string) => ({
   id, name: `Prueba ${id}`, status: "approved",
@@ -26,6 +26,37 @@ beforeEach(() => {
 });
 
 describe("dashboard contact query count (isolated test data)", () => {
+  for (const load of [getProspectsByStatuses, getPaginatedProspects]) {
+    it(`${load.name} avoids repeated contacts across pages when dates tie`, async () => {
+      const rows = ["a", "b", "c", "d"].map(fixture);
+      mocks.count.mockResolvedValue(rows.length);
+      let calls = 0;
+      // Either order is legal for equal dates unless the query adds a unique key.
+      mocks.findMany.mockImplementation(async ({ orderBy, skip, take }) => {
+        const stable = Array.isArray(orderBy) && orderBy.some(order => order.id === "asc");
+        const ordered = stable || calls++ % 2 === 0 ? [...rows] : [...rows].reverse();
+        return ordered.slice(skip, skip + take);
+      });
+      const first = await load({ statuses: ["approved"], page: 1, pageSize: 2 });
+      const second = await load({ statuses: ["approved"], page: 2, pageSize: 2 });
+      expect([...first.items, ...second.items].map(item => item.id)).toEqual(["a", "b", "c", "d"]);
+      expect(first.totalCount).toBe(4);
+      expect(second.totalCount).toBe(4);
+      expect(mocks.findMany).toHaveBeenCalledTimes(2);
+      expect(mocks.count).toHaveBeenCalledTimes(2);
+    });
+
+    it.each(["createdAt", "lastCheckedAt", "lastContactedAt"] as const)(
+      `${load.name} retains the primary %s order and breaks ties by id`, async orderBy => {
+        await load({ statuses: ["approved"], page: 1, pageSize: 25, orderBy });
+        expect(mocks.findMany).toHaveBeenCalledWith(expect.objectContaining({
+          orderBy: [{ [orderBy]: "desc" }, { id: "asc" }],
+          where: { status: { in: ["approved"] } }, skip: 0, take: 25,
+        }));
+      }
+    );
+  }
+
   it("preserves saved next steps, owner and followup date in CRM results", async () => {
     const records = await getAllDashboardProspects();
     expect(records[0]).toMatchObject({ nextAction: "Revisar propuesta",

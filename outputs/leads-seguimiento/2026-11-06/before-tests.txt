@@ -1,0 +1,288 @@
+
+> aionsite-leads@1.10.45 test
+> vitest run lib/__tests__/dashboard-query-count.test.ts
+
+(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+
+ RUN  v4.1.11 C:/Users/mizo_/Documents/Trabajo/Personal/aionsite-leads
+
+ ❯ lib/__tests__/dashboard-query-count.test.ts (16 tests | 8 failed) 17ms
+     × getProspectsByStatuses avoids repeated contacts across pages when dates tie 6ms
+     × getProspectsByStatuses retains the primary createdAt order and breaks ties by id 2ms
+     × getProspectsByStatuses retains the primary lastCheckedAt order and breaks ties by id 1ms
+     × getProspectsByStatuses retains the primary lastContactedAt order and breaks ties by id 1ms
+     × getPaginatedProspects avoids repeated contacts across pages when dates tie 1ms
+     × getPaginatedProspects retains the primary createdAt order and breaks ties by id 0ms
+     × getPaginatedProspects retains the primary lastCheckedAt order and breaks ties by id 0ms
+     × getPaginatedProspects retains the primary lastContactedAt order and breaks ties by id 0ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 8 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  lib/__tests__/dashboard-query-count.test.ts > dashboard contact query count (isolated test data) > getProspectsByStatuses avoids repeated contacts across pages when dates tie
+ FAIL  lib/__tests__/dashboard-query-count.test.ts > dashboard contact query count (isolated test data) > getPaginatedProspects avoids repeated contacts across pages when dates tie
+AssertionError: expected [ 'a', 'b', 'b', 'a' ] to deeply equal [ 'a', 'b', 'c', 'd' ]
+
+- Expected
++ Received
+
+  [
+    "a",
+    "b",
+-   "c",
+-   "d",
++   "b",
++   "a",
+  ]
+
+ ❯ lib/__tests__/dashboard-query-count.test.ts:42:70
+     40|       const first = await load({ statuses: ["approved"], page: 1, page…
+     41|       const second = await load({ statuses: ["approved"], page: 2, pag…
+     42|       expect([...first.items, ...second.items].map(item => item.id)).t…
+       |                                                                      ^
+     43|       expect(first.totalCount).toBe(4);
+     44|       expect(second.totalCount).toBe(4);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/8]⎯
+
+ FAIL  lib/__tests__/dashboard-query-count.test.ts > dashboard contact query count (isolated test data) > getProspectsByStatuses retains the primary createdAt order and breaks ties by id
+ FAIL  lib/__tests__/dashboard-query-count.test.ts > dashboard contact query count (isolated test data) > getPaginatedProspects retains the primary createdAt order and breaks ties by id
+AssertionError: expected "vi.fn()" to be called with arguments: [ ObjectContaining{…} ]
+
+Received:
+
+  1st vi.fn() call:
+
+@@ -1,15 +1,50 @@
+  [
+-   ObjectContaining {
+-     "orderBy": [
+    {
++     "orderBy": {
+        "createdAt": "desc",
+      },
+-       {
+-         "id": "asc",
++     "select": {
++       "businessStatus": true,
++       "city": true,
++       "contactName": true,
++       "contacted": true,
++       "createdAt": true,
++       "email": true,
++       "followupCount": true,
++       "followupStage": true,
++       "hasContactCta": true,
++       "hasWhatsappCta": true,
++       "hotLead": true,
++       "id": true,
++       "isMobileFriendly": true,
++       "languageCode": true,
++       "lastCheckedAt": true,
++       "lastContactedAt": true,
++       "mapsUrl": true,
++       "message": true,
++       "name": true,
++       "nextAction": true,
++       "nextFollowupAt": true,
++       "opportunity": true,
++       "owner": true,
++       "phone": true,
++       "pitchAngle": true,
++       "primaryType": true,
++       "rating": true,
++       "recommendedSite": true,
++       "scheduledSendAt": true,
++       "source": true,
++       "status": true,
++       "subject": true,
++       "type": true,
++       "updatedAt": true,
++       "userRatingCount": true,
++       "website": true,
++       "websiteFetchFailed": true,
++       "websiteLoadTimeMs": true,
+      },
+-     ],
+      "skip": 0,
+      "take": 25,
+      "where": {
+        "status": {
+          "in": [
+
+
+Number of calls: 1
+
+ ❯ lib/__tests__/dashboard-query-count.test.ts:52:32
+     50|       `${load.name} retains the primary %s order and breaks ties by id…
+     51|         await load({ statuses: ["approved"], page: 1, pageSize: 25, or…
+     52|         expect(mocks.findMany).toHaveBeenCalledWith(expect.objectConta…
+       |                                ^
+     53|           orderBy: [{ [orderBy]: "desc" }, { id: "asc" }],
+     54|           where: { status: { in: ["approved"] } }, skip: 0, take: 25,
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/8]⎯
+
+ FAIL  lib/__tests__/dashboard-query-count.test.ts > dashboard contact query count (isolated test data) > getProspectsByStatuses retains the primary lastCheckedAt order and breaks ties by id
+ FAIL  lib/__tests__/dashboard-query-count.test.ts > dashboard contact query count (isolated test data) > getPaginatedProspects retains the primary lastCheckedAt order and breaks ties by id
+AssertionError: expected "vi.fn()" to be called with arguments: [ ObjectContaining{…} ]
+
+Received:
+
+  1st vi.fn() call:
+
+@@ -1,15 +1,50 @@
+  [
+-   ObjectContaining {
+-     "orderBy": [
+    {
++     "orderBy": {
+        "lastCheckedAt": "desc",
+      },
+-       {
+-         "id": "asc",
++     "select": {
++       "businessStatus": true,
++       "city": true,
++       "contactName": true,
++       "contacted": true,
++       "createdAt": true,
++       "email": true,
++       "followupCount": true,
++       "followupStage": true,
++       "hasContactCta": true,
++       "hasWhatsappCta": true,
++       "hotLead": true,
++       "id": true,
++       "isMobileFriendly": true,
++       "languageCode": true,
++       "lastCheckedAt": true,
++       "lastContactedAt": true,
++       "mapsUrl": true,
++       "message": true,
++       "name": true,
++       "nextAction": true,
++       "nextFollowupAt": true,
++       "opportunity": true,
++       "owner": true,
++       "phone": true,
++       "pitchAngle": true,
++       "primaryType": true,
++       "rating": true,
++       "recommendedSite": true,
++       "scheduledSendAt": true,
++       "source": true,
++       "status": true,
++       "subject": true,
++       "type": true,
++       "updatedAt": true,
++       "userRatingCount": true,
++       "website": true,
++       "websiteFetchFailed": true,
++       "websiteLoadTimeMs": true,
+      },
+-     ],
+      "skip": 0,
+      "take": 25,
+      "where": {
+        "status": {
+          "in": [
+
+
+Number of calls: 1
+
+ ❯ lib/__tests__/dashboard-query-count.test.ts:52:32
+     50|       `${load.name} retains the primary %s order and breaks ties by id…
+     51|         await load({ statuses: ["approved"], page: 1, pageSize: 25, or…
+     52|         expect(mocks.findMany).toHaveBeenCalledWith(expect.objectConta…
+       |                                ^
+     53|           orderBy: [{ [orderBy]: "desc" }, { id: "asc" }],
+     54|           where: { status: { in: ["approved"] } }, skip: 0, take: 25,
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/8]⎯
+
+ FAIL  lib/__tests__/dashboard-query-count.test.ts > dashboard contact query count (isolated test data) > getProspectsByStatuses retains the primary lastContactedAt order and breaks ties by id
+ FAIL  lib/__tests__/dashboard-query-count.test.ts > dashboard contact query count (isolated test data) > getPaginatedProspects retains the primary lastContactedAt order and breaks ties by id
+AssertionError: expected "vi.fn()" to be called with arguments: [ ObjectContaining{…} ]
+
+Received:
+
+  1st vi.fn() call:
+
+@@ -1,15 +1,50 @@
+  [
+-   ObjectContaining {
+-     "orderBy": [
+    {
++     "orderBy": {
+        "lastContactedAt": "desc",
+      },
+-       {
+-         "id": "asc",
++     "select": {
++       "businessStatus": true,
++       "city": true,
++       "contactName": true,
++       "contacted": true,
++       "createdAt": true,
++       "email": true,
++       "followupCount": true,
++       "followupStage": true,
++       "hasContactCta": true,
++       "hasWhatsappCta": true,
++       "hotLead": true,
++       "id": true,
++       "isMobileFriendly": true,
++       "languageCode": true,
++       "lastCheckedAt": true,
++       "lastContactedAt": true,
++       "mapsUrl": true,
++       "message": true,
++       "name": true,
++       "nextAction": true,
++       "nextFollowupAt": true,
++       "opportunity": true,
++       "owner": true,
++       "phone": true,
++       "pitchAngle": true,
++       "primaryType": true,
++       "rating": true,
++       "recommendedSite": true,
++       "scheduledSendAt": true,
++       "source": true,
++       "status": true,
++       "subject": true,
++       "type": true,
++       "updatedAt": true,
++       "userRatingCount": true,
++       "website": true,
++       "websiteFetchFailed": true,
++       "websiteLoadTimeMs": true,
+      },
+-     ],
+      "skip": 0,
+      "take": 25,
+      "where": {
+        "status": {
+          "in": [
+
+
+Number of calls: 1
+
+ ❯ lib/__tests__/dashboard-query-count.test.ts:52:32
+     50|       `${load.name} retains the primary %s order and breaks ties by id…
+     51|         await load({ statuses: ["approved"], page: 1, pageSize: 25, or…
+     52|         expect(mocks.findMany).toHaveBeenCalledWith(expect.objectConta…
+       |                                ^
+     53|           orderBy: [{ [orderBy]: "desc" }, { id: "asc" }],
+     54|           where: { status: { in: ["approved"] } }, skip: 0, take: 25,
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/8]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  8 failed | 8 passed (16)
+   Start at  12:57:48
+   Duration  580ms (transform 45ms, setup 0ms, import 73ms, tests 17ms, environment 0ms)
+

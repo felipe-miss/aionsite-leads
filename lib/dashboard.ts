@@ -206,7 +206,7 @@ export async function getPaginatedProspects(options: {
     prisma.prospect.findMany({
       where: { status: { in: statusFilter } },
       select: DASHBOARD_PROSPECT_SELECT,
-      orderBy: { [orderBy]: "desc" },
+      orderBy: [{ [orderBy]: "desc" }, { id: "asc" }],
       skip,
       take: pageSize,
     }),
@@ -245,7 +245,7 @@ export async function getProspectsByStatuses(options: {
     prisma.prospect.findMany({
       where,
       select: DASHBOARD_PROSPECT_SELECT,
-      orderBy: { [orderBy]: "desc" },
+      orderBy: [{ [orderBy]: "desc" }, { id: "asc" }],
       ...(page && pageSize
         ? {
             skip: Math.max(0, (page - 1) * pageSize),

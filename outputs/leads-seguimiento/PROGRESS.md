@@ -57,3 +57,22 @@ Estado: implementado y probado localmente, pendiente de publicar. Una mejora aco
 - Evidencia recuperable: outputs/leads-seguimiento/2026-11-05/{before-tests.txt,before.json,after.json,tests.txt,build.txt,dashboard.patch}. El patch acumulado incluye la optimización local anterior, conservada.
 
 Siguiente paso priorizado: comprobar filtros, búsqueda y selección al paginar con fixtures; luego orden estable con fechas empatadas. La revisión de los tres campos de seguimiento queda resuelta en la serialización; cualquier presentación futura requiere revisión visual propia. Continúa pendiente entorno PostgreSQL de prueba identificado para medición real. Publicación pendiente y prohibida desde esta automatización.
+
+## Ejecución 2026-11-06, 12:58 America/Mexico_City
+
+Estado: implementado y probado localmente; pendiente de publicar. Mejora única: orden estable para paginar contactos con fechas empatadas.
+
+- Inicio limpio, main sincronizada con origin/main, HEAD ad957ce. Cambios previos ya presentes en la base; no se descartó trabajo ni se modificó historial Git.
+- Leído registro e instrucciones de conversación. Sin archivos AGENTS.md en repositorio ni ancestros inspeccionados. Scripts confirmados: npm.cmd test y npm.cmd run build.
+- Concurrencia: bloqueo .git/leads-seguimiento.lock adquirido y liberado al finalizar; hash dashboard.ts estable entre inspecciones (56A68635094773777758EBB03E07485E139412152A46C7572E9AD0519223029F). Next puerto 2666 pertenece al proyecto AionSite, confirmado en proceso hijo; se conservó. Ningún servidor de Leads se abrió. El bloqueo solo protege frente a ejecuciones que lo respeten.
+- Revisión de filtros/búsqueda/selección: el componente aplica búsqueda y filtros a registros recibidos, pagina después de ordenar y borra selección al cambiar de página. No se modificó UI; verificación de interacción en navegador queda pendiente. Se eligió el siguiente riesgo confirmado de la lista: empates de fecha en consultas paginadas.
+- Reproducción: fixture de cuatro contactos con la misma fecha y cliente de datos simulado que devuelve dos órdenes legales alternativos sin desempate. Las páginas repetían a/b y omitían c/d. Ocho pruebas nuevas fallaron antes de corregir: dos de páginas completas y seis de orden para las tres fechas admitidas en ambos métodos. No es reproducción sobre PostgreSQL real.
+- Implementación: getPaginatedProspects y getProspectsByStatuses mantienen fecha descendente y añaden id ascendente como desempate único. Sin cambios en WHERE, estados, selección de columnas, permisos, conteos ni offsets.
+- Alcance: evita inestabilidad por fechas iguales en un conjunto de datos fijo; no promete paginación inmutable frente a altas, bajas o modificaciones entre solicitudes. Se mantiene arquitectura de offset existente.
+- Archivos: lib/dashboard.ts y lib/__tests__/dashboard-query-count.test.ts.
+- Pruebas finales: 20 archivos, 96 pruebas aprobadas, exit 0. Build completo y TypeScript exit 0. git diff --check sin errores, solo avisos CRLF.
+- Medición: 100 cargas sintéticas de CRM antes y después; 100 llamadas simuladas en ambos casos. Antes 1.906 ms, después 2.161 ms. Tiempos de mocks ruidosos, sin evidencia de mejora de latencia ni comparación PostgreSQL. En las pruebas de dos páginas se conservan dos lecturas y dos conteos; el cambio corrige exactitud, no reduce consultas.
+- Entorno exclusivamente Vitest con cliente de datos simulado; sin datos reales, consultas externas, tareas Jobs, outreach, SMTP, WhatsApp, comunicaciones ni migraciones. Sin commit, push, merge o despliegue en esta ejecución. No se cambian autenticación ni alcance de usuario/organización; aislamiento multiusuario sigue sin acreditarse en este entorno.
+- Evidencias: outputs/leads-seguimiento/2026-11-06/before-tests.txt, before.json, after.json, tests.txt, build.txt y dashboard.patch. Una implementación, sin bloqueos ni reintentos.
+
+Siguiente paso: prueba de interacción de búsqueda/filtros/selección con datos sintéticos en entorno local propio, sin conectar producción. PostgreSQL de prueba identificado sigue pendiente para mediciones reales. Orden estable por fechas empatadas resuelto en ambos métodos de lectura. Publicación pendiente.

@@ -1,0 +1,22 @@
+diff --git a/lib/dashboard.ts b/lib/dashboard.ts
+index 3cb696a..524fe74 100644
+--- a/lib/dashboard.ts
++++ b/lib/dashboard.ts
+@@ -206,7 +206,7 @@ export async function getPaginatedProspects(options: {
+     prisma.prospect.findMany({
+       where: { status: { in: statusFilter } },
+       select: DASHBOARD_PROSPECT_SELECT,
+-      orderBy: { [orderBy]: "desc" },
++      orderBy: [{ [orderBy]: "desc" }, { id: "asc" }],
+       skip,
+       take: pageSize,
+     }),
+@@ -245,7 +245,7 @@ export async function getProspectsByStatuses(options: {
+     prisma.prospect.findMany({
+       where,
+       select: DASHBOARD_PROSPECT_SELECT,
+-      orderBy: { [orderBy]: "desc" },
++      orderBy: [{ [orderBy]: "desc" }, { id: "asc" }],
+       ...(page && pageSize
+         ? {
+             skip: Math.max(0, (page - 1) * pageSize),
