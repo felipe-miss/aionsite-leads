@@ -159,3 +159,21 @@ Estado: implementado y probado localmente, pendiente de publicar. Mejora única:
 - Archivos: app/api/prospects/route.ts; lib/__tests__/prospects-payload-route.test.ts; este registro; outputs/leads-seguimiento/2026-11-10/{before-tests.txt,before.json,after.json,tests.txt,build.txt,payload.patch}.
 
 Siguiente paso: revisar validación de ids y acciones masivas con fixtures, manteniendo controles de autenticación y sin ejecutar efectos reales. Búsqueda global y métricas PostgreSQL propias siguen pendientes. Publicación pendiente.
+
+## Automatización 2026-11-11, 13:02 America/Mexico_City
+
+Estado: implementado y probado localmente, pendiente de publicar. Mejora única: validar y deduplicar identificadores de acciones masivas seleccionadas.
+
+- Se retomó el registro e instrucciones de conversación. Sin AGENTS.md en repositorio ni ancestros inspeccionados. Inicio limpio, main sincronizada; cambios previos ya presentes tras commit/push solicitado directamente por el usuario. No se realizó publicación en esta ejecución.
+- Sin procesos específicos de Leads detectados. Bloqueo local .git/leads-seguimiento.lock adquirido y liberado; solo coordina ejecuciones que lo respeten. Ningún trabajo ajeno descartado.
+- Reproducción propia: ids ausente, vacío, cadena, elementos null/número/vacíos entraban en acceso al cliente de datos. IDs repetidos se transmitían repetidos al servicio. Ocho comprobaciones nuevas fallaron antes del cambio, diez existentes pasaron.
+- Cambio en app/api/prospects/route.ts: las seis acciones por selección requieren array no vacío de cadenas no vacías; devuelven 400 INVALID_IDS antes de getPrismaClient. Set elimina duplicados preservando orden. Acciones globales y creación manual no requieren selección y conservan su contrato.
+- Pruebas en lib/__tests__/prospects-payload-route.test.ts: siete selecciones inválidas, deduplicación p2/p1/p2 a p2/p1 y medición de 100 solicitudes inválidas. Se conserva autenticación antes de lectura del cuerpo. No se ejecutaron acciones reales: transiciones y operaciones de datos están simuladas.
+- Entorno propio: Vitest Node, manejador y autenticación reales con clave sintética, cliente de base y servicios de contactos simulados. Sin secretos, conexiones externas, datos reales, servidor ni puertos abiertos. Sin Jobs, SMTP, outreach, WhatsApp, comunicaciones o migraciones.
+- Antes: 100 solicitudes inválidas, 0 rechazos 400, 100 accesos simulados al cliente y 100 transiciones simuladas, 6.140 ms. Después: 100 rechazos 400, 0 accesos y 0 transiciones simuladas, 6.226 ms. Consultas reales a base: cero en ambos. Estos tiempos no prueban rendimiento PostgreSQL; se acredita rechazo previo y eliminación del trabajo simulado innecesario.
+- Validación final: 21 archivos / 114 pruebas aprobadas; build completo y TypeScript exit 0. git diff --check sin errores de contenido, solo avisos CRLF. Sin cambio visual, no corresponde revisión de UI. Una implementación, sin bloqueos/reintentos.
+- Permisos y alcance de usuario/organización sin cambios. El entorno no acredita aislamiento multiorganización; las comprobaciones no sustituyen auditoría completa de autorización.
+- Archivos: app/api/prospects/route.ts; lib/__tests__/prospects-payload-route.test.ts; este registro. Evidencias: outputs/leads-seguimiento/2026-11-11/{before-tests.txt,before.json,after.json,tests.txt,build.txt,ids.patch}.
+- Sin commit, push, merge o despliegue. No se modificaron automatizaciones.
+
+Siguiente paso: comprobar límites y selección ante cambios concurrentes de estado con fixtures, antes de añadir nuevas reglas. Búsqueda global y PostgreSQL propio de prueba permanecen pendientes. Publicación pendiente.

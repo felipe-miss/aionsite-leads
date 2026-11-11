@@ -1,0 +1,9 @@
+{
+  "environment": "mock-only; synthetic IDs",
+  "requests": 100,
+  "rejected": 100,
+  "simulatedClientAccesses": 0,
+  "simulatedTransitions": 0,
+  "realDatabaseQueries": 0,
+  "elapsedMs": 6.226
+}

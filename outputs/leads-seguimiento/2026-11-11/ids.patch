@@ -1,0 +1,89 @@
+diff --git a/app/api/prospects/route.ts b/app/api/prospects/route.ts
+index 26ec2d8..dfcd7ad 100644
+--- a/app/api/prospects/route.ts
++++ b/app/api/prospects/route.ts
+@@ -162,8 +162,17 @@ export async function POST(request: NextRequest) {
+ }
+ 
+ async function handleLegacyDashboardAction(payload: ProspectActionPayload) {
++  const requiresSelection = [
++    "approveGenerated", "generateDrafts", "rejectRecords", "markContacted", "changeStatus", "markAsClient",
++  ].includes(payload.action || "");
++  if (requiresSelection && (
++    !Array.isArray(payload.ids) || payload.ids.length === 0 ||
++    payload.ids.some((id) => typeof id !== "string" || !id.trim())
++  )) {
++    return fail("INVALID_IDS", "Selecciona al menos un prospecto con identificador válido.", 400);
++  }
+   const prisma = getPrismaClient();
+-  const ids = Array.isArray(payload.ids) ? payload.ids : [];
++  const ids = Array.isArray(payload.ids) ? [...new Set(payload.ids)] : [];
+ 
+   try {
+     switch (payload.action) {
+diff --git a/lib/__tests__/prospects-payload-route.test.ts b/lib/__tests__/prospects-payload-route.test.ts
+index 4af5909..b277c28 100644
+--- a/lib/__tests__/prospects-payload-route.test.ts
++++ b/lib/__tests__/prospects-payload-route.test.ts
+@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+ import { NextRequest } from "next/server";
+ import { writeFileSync } from "node:fs";
+ 
+-const mocks = vi.hoisted(() => ({ create: vi.fn(), db: vi.fn(), forbidden: vi.fn() }));
++const mocks = vi.hoisted(() => ({ create: vi.fn(), db: vi.fn(), forbidden: vi.fn(), transition: vi.fn() }));
+ vi.mock("@/lib/db", () => ({ getPrismaClient: mocks.db }));
+ vi.mock("@/lib/env", () => ({ DATABASE_ENV_KEYS: [], formatMissingEnvError: () => null }));
+ vi.mock("@/lib/prospects", () => ({
+@@ -13,7 +13,7 @@ vi.mock("@/lib/prospects", () => ({
+   listProspects: mocks.forbidden,
+   parseLimit: mocks.forbidden,
+   parseProspectStatus: mocks.forbidden,
+-  transitionProspects: mocks.forbidden,
++  transitionProspects: mocks.transition,
+ }));
+ import { POST } from "@/app/api/prospects/route";
+ 
+@@ -32,6 +32,43 @@ beforeEach(() => {
+ afterEach(() => vi.unstubAllEnvs());
+ 
+ describe("contact payload boundary in isolated test environment", () => {
++  it.each([undefined, [], "p1", [null], [1], [""], [" "]])(
++    "rejects invalid bulk selection %j before accessing data", async ids => {
++      const response = await POST(request(JSON.stringify({ action: "rejectRecords", ids })));
++      expect(response.status).toBe(400);
++      expect(await response.json()).toMatchObject({ error: { code: "INVALID_IDS" } });
++      expect(mocks.db).not.toHaveBeenCalled();
++      expect(mocks.transition).not.toHaveBeenCalled();
++      expect(mocks.forbidden).not.toHaveBeenCalled();
++    }
++  );
++
++  it("deduplicates valid contact IDs while preserving their order", async () => {
++    mocks.db.mockReturnValue({});
++    mocks.transition.mockResolvedValue({ changed: 2 });
++    const response = await POST(request(JSON.stringify({ action: "rejectRecords", ids: ["p2", "p1", "p2"] })));
++    expect(response.status).toBe(200);
++    expect(mocks.transition).toHaveBeenCalledExactlyOnceWith(["p2", "p1"], expect.any(Object));
++    expect(mocks.forbidden).not.toHaveBeenCalled();
++  });
++
++  it("measures rejection of 100 malformed bulk selections with simulated data access", async () => {
++    mocks.db.mockReturnValue({});
++    mocks.transition.mockResolvedValue({ changed: 0 });
++    const start = performance.now();
++    let rejected = 0;
++    for (let index = 0; index < 100; index++) {
++      const response = await POST(request(JSON.stringify({ action: "rejectRecords", ids: [null] })));
++      if (response.status === 400) rejected++;
++    }
++    const evidence = { environment: "mock-only; synthetic IDs", requests: 100, rejected,
++      simulatedClientAccesses: mocks.db.mock.calls.length,
++      simulatedTransitions: mocks.transition.mock.calls.length, realDatabaseQueries: 0,
++      elapsedMs: Number((performance.now() - start).toFixed(3)) };
++    if (process.env.LEADS_IDS_EVIDENCE) writeFileSync(process.env.LEADS_IDS_EVIDENCE, JSON.stringify(evidence, null, 2));
++    expect(mocks.forbidden).not.toHaveBeenCalled();
++  });
++
+   it.each(["null", "[]", '"texto"', "true", "123", "{"])(
+     "rejects malformed or non-object JSON %s before any contact operation", async body => {
+       const response = await POST(request(body));

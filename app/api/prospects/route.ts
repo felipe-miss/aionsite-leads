@@ -162,8 +162,17 @@ export async function POST(request: NextRequest) {
 }
 
 async function handleLegacyDashboardAction(payload: ProspectActionPayload) {
+  const requiresSelection = [
+    "approveGenerated", "generateDrafts", "rejectRecords", "markContacted", "changeStatus", "markAsClient",
+  ].includes(payload.action || "");
+  if (requiresSelection && (
+    !Array.isArray(payload.ids) || payload.ids.length === 0 ||
+    payload.ids.some((id) => typeof id !== "string" || !id.trim())
+  )) {
+    return fail("INVALID_IDS", "Selecciona al menos un prospecto con identificador válido.", 400);
+  }
   const prisma = getPrismaClient();
-  const ids = Array.isArray(payload.ids) ? payload.ids : [];
+  const ids = Array.isArray(payload.ids) ? [...new Set(payload.ids)] : [];
 
   try {
     switch (payload.action) {
