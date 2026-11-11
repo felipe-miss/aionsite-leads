@@ -103,6 +103,7 @@ type MailerProspect = Pick<
   | "businessStatus"
   | "primaryType"
   | "crawlSiteRunId"
+  | "lastError"
 >;
 
 const MAILER_PROSPECT_SELECT = {
@@ -138,7 +139,14 @@ const MAILER_PROSPECT_SELECT = {
   businessStatus: true,
   primaryType: true,
   crawlSiteRunId: true,
+  lastError: true,
 } satisfies Prisma.ProspectSelect;
+
+// A skip whose reason cannot change between scheduler runs (no email, priority
+// not eligible) is logged once. Re-logging it every run flooded ContactEvent.
+function isRepeatedSkip(record: MailerProspect, lastError: string) {
+  return record.lastError === lastError;
+}
 
 const FOLLOWUP_SEQUENCE: FollowupPlan[] = [
   {
@@ -558,6 +566,10 @@ export async function sendInitialProspectEmails(
     if (!isValidEmail(normalizeEmail(record.email))) {
       summary.failed += 1;
 
+      if (isRepeatedSkip(record, "Invalid or empty email")) {
+        continue;
+      }
+
       await updateProspectWithEvent({
         prospectId: record.id,
         status: record.status,
@@ -759,6 +771,10 @@ export async function sendDueFollowupEmails(
     if (!isValidEmail(normalizeEmail(record.email))) {
       summary.failed += 1;
 
+      if (isRepeatedSkip(record, "Invalid or empty email for follow-up")) {
+        continue;
+      }
+
       await updateProspectWithEvent({
         prospectId: record.id,
         status: record.status,
@@ -787,12 +803,17 @@ export async function sendDueFollowupEmails(
 
     if (!isEligibleForFollowup) {
       summary.blocked += 1;
+      const skipReason = `Skipped follow-up: priority ${scoring.priority} not eligible for stage ${plan.stage}`;
+
+      if (isRepeatedSkip(record, skipReason)) {
+        continue;
+      }
 
       await updateProspectWithEvent({
         prospectId: record.id,
         status: record.status,
         eventType: "followup_skipped",
-        lastError: `Skipped follow-up: priority ${scoring.priority} not eligible for stage ${plan.stage}`,
+        lastError: skipReason,
         metadata: {
           fromStatus: record.status,
           toStatus: record.status,
