@@ -76,3 +76,86 @@ Estado: implementado y probado localmente; pendiente de publicar. Mejora única:
 - Evidencias: outputs/leads-seguimiento/2026-11-06/before-tests.txt, before.json, after.json, tests.txt, build.txt y dashboard.patch. Una implementación, sin bloqueos ni reintentos.
 
 Siguiente paso: prueba de interacción de búsqueda/filtros/selección con datos sintéticos en entorno local propio, sin conectar producción. PostgreSQL de prueba identificado sigue pendiente para mediciones reales. Orden estable por fechas empatadas resuelto en ambos métodos de lectura. Publicación pendiente.
+
+## Ejecución manual 2026-11-07
+
+Estado: implementado y probado localmente; pendiente de publicar. Mejora acotada: las acciones de tabla solo operan sobre contactos seleccionables de la página visible.
+
+- Inicio: main ahead 1, árbol limpio; conservado commit anterior. Sin AGENTS.md en repositorio ni ancestros inspeccionados; instrucciones de conversación vigentes. Bloqueo .git/leads-seguimiento.lock adquirido y liberado al finalizar. No se detectaron procesos de trabajo específicos de Leads. No se tocó ninguna automatización.
+- Reproducción en componente real: seleccionar Alpha, ordenar Negocio ascendente y después descendente deja Alpha fuera de la primera página. Antes, Acción de prueba seguía habilitada sin filas visibles seleccionadas. before.json conserva una comprobación fallida de cuatro.
+- Corrección: la selección efectiva se deriva de la página visible y elegibilidad del canal; el efecto elimina selecciones ocultas del estado almacenado y las acciones rechazan listas vacías. Se conservan selección de página y restricciones de envíos programados.
+- Archivos: components/dashboard/prospect-table.tsx y scripts/test-prospect-selection.mjs. Prueba reproducible: node scripts/test-prospect-selection.mjs (Edge instalado; configurable mediante LEADS_TEST_BROWSER).
+- Entorno propio de prueba: componente empaquetado en memoria con esbuild, React real en navegador Edge sin interfaz, cuatro contactos ficticios, navegación de Next simulada, fetch simulado y bloqueo de todas las peticiones del navegador. Sin servidor ni puertos abiertos, sin datos reales ni conexiones de base de datos. El navegador se cierra en finally.
+- Preparación: Chromium de Playwright ausente, se usó Edge instalado. Primer render requirió sustituir process.env por un objeto vacío en el paquete de pruebas. No se cargaron secretos ni archivos de entorno. Estos ajustes pertenecen solo al arnés de pruebas.
+- Cuatro comprobaciones finales aprobadas: deshabilitar acción tras ocultar selección al ordenar; acción masiva contiene únicamente Delta/Charlie visibles; búsqueda descarta selección oculta; cero peticiones externas.
+- Medición antes/después: escenario completo 480.267 / 568.762 ms; cero consultas de base y cero peticiones externas en ambos. No se afirma aceleración: se corrige exactitud de selección. Esperas cortas de estabilización incluidas en los tiempos.
+- Suite final: 20 archivos y 96 pruebas aprobadas. Compilación completa con TypeScript exit 0. git diff --check sin errores, solo aviso CRLF. Captura after.png inspeccionada: búsqueda Alpha y acción deshabilitada, estilos existentes conservados.
+- Evidencias en outputs/leads-seguimiento/2026-11-07: before.json/png, after.json/png, tests.txt, build.txt y selection.patch. Sin commit, push, despliegue, migraciones ni contactos reales modificados.
+- Permisos: sin cambios en rutas ni autenticación; el arnés no acredita aislamiento entre organizaciones ni reemplaza pruebas de autorización.
+
+Siguiente paso: ampliar interacciones de cambio de página y filtro de etapa; revisar búsqueda limitada a la página recibida en listados paginados por servidor. Mantener entorno PostgreSQL de prueba como requisito para medir consultas reales. Publicación pendiente.
+
+## Automatización 2026-11-07, 13:01 America/Mexico_City
+
+Estado: ampliada y probada la cobertura de regresión; sin nuevo cambio funcional del producto. Continúa pendiente publicar la corrección manual del día.
+
+- Retomado registro y conservados cambios manuales existentes en tabla, script y evidencia. main ahead 1 al iniciar. Sin archivos AGENTS.md en repositorio/ancestros inspeccionados; se siguen instrucciones recibidas. No se detectaron procesos específicos de Leads. Bloqueo local adquirido y liberado al finalizar; solo coordina ejecuciones que lo respeten.
+- Oportunidad demostrada por inspección: el arnés anterior cubría orden, búsqueda y contenido de la acción, pero no navegación entre páginas ni filtro por etapa, pendientes explícitos del registro.
+- Mejora única: scripts/test-prospect-selection.mjs añade opciones de etapa solo a los fixtures y tres comprobaciones: limpiar selección al pasar de página, no restaurarla al regresar y no restaurarla tras filtrar una etapa vacía y volver a todas.
+- Referencia antes: cuatro comprobaciones de navegador aprobadas. Después: siete aprobadas. Prueba final adicional: 20 archivos / 96 pruebas Vitest aprobadas, exit 0. No se repitió compilación del producto porque solo cambió el arnés JavaScript externo; la implementación de producto no se editó en esta ejecución.
+- Mediciones conservadas en automation/before.json y after.json: cero consultas de base de datos y cero peticiones externas en ambos casos. After: 738.831 ms para siete comprobaciones. Los escenarios tienen diferente cantidad de interacciones y no son comparables como benchmark; no se afirma mejora de latencia.
+- Entorno: Edge sin interfaz, componente real con datos sintéticos, fetch/navegación simulados y tráfico de navegador bloqueado; no se cargaron datos reales ni secretos. Sin servidor o puertos abiertos; navegador cerrado por finally. Sin Jobs, outreach, SMTP, WhatsApp, mensajes ni migraciones.
+- Sin cambios de permisos, autenticación, esquema ni UI del producto. No se verificó aislamiento multiusuario/organización ni base PostgreSQL real. No hubo fallos, bloqueos o reintentos; no se modificó ninguna automatización, no hubo commit ni publicación.
+- Archivos: scripts/test-prospect-selection.mjs; este registro; outputs/leads-seguimiento/2026-11-07/automation/{before.json,before.png,after.json,after.png,tests.txt,selection-test.patch}.
+
+Siguiente paso: reproducir con datos sintéticos el alcance de búsqueda en tablas paginadas por servidor antes de decidir un cambio; mantener pendiente entorno PostgreSQL de prueba identificado. No se requiere acción del usuario por esta comprobación saludable.
+
+## Automatización 2026-11-08, 12:57 America/Mexico_City
+
+Estado: implementado y probado localmente, publicación pendiente. Mejora acotada: aclarar alcance y resultado vacío de búsqueda/filtros en tablas paginadas por servidor.
+
+- Retomado registro; conservados todos los cambios manuales y pruebas de 2026-11-07. main ahead 1. Releídas instrucciones de conversación; sin AGENTS.md en repositorio/ancestros. Sin procesos específicos de Leads detectados. Bloqueo local adquirido y liberado; solo coordina ejecuciones que lo respeten. Hash de tabla antes: CC809282252598D44FEDCE1AEA080DA38415C99DD29F0414D66CCEF774031852.
+- Reproducción propia: arnés muestra Alpha/Bravo, total cuatro contactos paginados por servidor; Charlie existe en el conjunto sintético completo pero no en la página recibida. Buscar Charlie devolvía el texto genérico de colección vacía y el buscador no aclaraba su alcance. Dos comprobaciones nuevas fallaron antes del cambio; siete anteriores pasaron.
+- Corrección en components/dashboard/prospect-table.tsx: placeholder Buscar en esta página cuando serverPaginated; sin coincidencias se indica No hay coincidencias en esta página. Para filtros locales se indica No hay coincidencias con los filtros actuales. Sin búsqueda/filtro se conserva emptyLabel. No se implementa búsqueda global ni se afirma hacerlo.
+- scripts/test-prospect-selection.mjs amplía fixtures con modo de paginación del servidor y dos comprobaciones; no modifica rutas reales. Se ajustó la espera anterior de estado vacío a .empty-state porque su texto ahora depende del filtro. Un ajuste de prueba tras el cambio, sin bloqueo pendiente.
+- Validación: nueve comprobaciones de navegador aprobadas; 20 archivos / 96 pruebas Vitest aprobadas; build completo y TypeScript exit 0. Captura after.png revisada: buscador acotado y mensaje vacío correctos. Sin cambios en estilos.
+- Medición del mismo escenario ampliado: antes 886.307 ms, después 1462.027 ms; cero consultas de base y cero peticiones externas en ambos. Son tiempos de navegador con esperas, no benchmark PostgreSQL; no se afirma mejora de rendimiento. La mejora es exactitud de la información mostrada.
+- Entorno propio: Edge sin interfaz con componente real y contactos sintéticos; fetch y navegación simulados, tráfico bloqueado, sin servidor ni puertos. Sin datos reales, migraciones, mensajes, Jobs, SMTP, outreach ni WhatsApp. Navegador cerrado por finally.
+- Permisos, WHERE y autenticación sin modificaciones. No se acredita aislamiento entre organizaciones con este arnés. Sin commit, push, merge, despliegue ni cambios en automatizaciones.
+- Evidencias en outputs/leads-seguimiento/2026-11-08: before.json/png, after.json/png, tests.txt, build.txt y selection.patch. Archivos cambiados: tabla, arnés y este registro; conservadas modificaciones previas.
+
+Siguiente paso: revisar navegación cuando una búsqueda local no encuentra coincidencias en una página del servidor, antes de plantear búsqueda global. Requiere diseño de consulta y pruebas de acceso; no conectar producción. PostgreSQL propio de prueba continúa pendiente para medición real. Publicación pendiente.
+
+## Automatización 2026-11-09, 13:02 America/Mexico_City
+
+Estado: implementado y probado localmente; pendiente de publicar. Mejora única: conservar navegación cuando una búsqueda deja vacía la página del servidor.
+
+- Retomado registro e instrucciones de conversación. Sin AGENTS.md en repositorio ni ancestros. main ahead 1; cambios manuales y evidencia anteriores conservados. Sin procesos específicos de Leads detectados. Bloqueo .git/leads-seguimiento.lock adquirido y liberado. Los bloqueos solo coordinan ejecuciones que los respetan.
+- Fallo reproducido con cuatro contactos sintéticos y página recibida Alpha/Bravo: buscar Charlie muestra cero coincidencias locales, y antes desaparecía Siguiente aunque existían otras páginas. Causa: Table ocultaba todos sus children cuando hasRows era falso, incluyendo paginación.
+- Dos comprobaciones nuevas fallaron antes del cambio. Se añadió footer opcional a components/ui/table.tsx, renderizado después de contenido/estado vacío; ProspectTable mueve allí el bloque existente de navegación sin cambiar cálculo de páginas, filtros ni consultas. Consumidores sin footer mantienen su comportamiento.
+- Archivos: components/ui/table.tsx, components/dashboard/prospect-table.tsx, scripts/test-prospect-selection.mjs. El arnés verifica que Siguiente se conserva habilitado y que solicita ?page=2 con navegación simulada.
+- Después: once comprobaciones del navegador aprobadas; suite Vitest 20 archivos / 96 pruebas aprobadas; build completo y TypeScript exit 0. git diff --check sin errores de contenido; avisos CRLF. Captura after.png inspeccionada: resultado vacío y controles Anterior/Siguiente visibles, con Anterior deshabilitado en página 1.
+- Medición del escenario: antes 836.317 ms, después 872.620 ms, cero consultas de base y cero peticiones externas en ambos. No se afirma mejora de latencia ni se midió PostgreSQL. Se corrige navegación disponible y se conservan consultas existentes.
+- Entorno propio: Edge sin interfaz, componente real con fixtures, esbuild en memoria, fetch y navegación simulados, tráfico bloqueado. Sin servidor ni puertos abiertos; navegador cerrado en finally. No se tocó producción, contactos reales, Jobs, SMTP, outreach, WhatsApp o migraciones.
+- Permisos y autenticación sin cambios; no se acredita aislamiento multiusuario/organización con este arnés. Sin commit, push, merge, despliegue ni modificaciones de automatizaciones. Una implementación y ningún bloqueo.
+- Evidencia recuperable: outputs/leads-seguimiento/2026-11-09/{before.json,before.png,after.json,after.png,tests.txt,build.txt,pagination.patch}. El patch incluye cambios de tabla anteriores preservados.
+
+Siguiente paso: martes, revisar bugs/seguridad con pruebas aisladas en fixtures, priorizando validación de selección y autorización en rutas de contactos. Búsqueda global sigue sin implementarse; evaluar su diseño únicamente si procede. PostgreSQL propio de prueba sigue pendiente para métricas reales. Publicación pendiente.
+
+## Automatización 2026-11-10, 13:03 America/Mexico_City — martes bugs y seguridad
+
+Estado: implementado y probado localmente, pendiente de publicar. Mejora única: validar el cuerpo JSON en POST /api/prospects antes de acceder a campos o invocar operaciones de contactos.
+
+- Releído registro e instrucciones reales de conversación; búsqueda de AGENTS.md en repositorio y ancestros sin resultados. main ahead 1; todos los cambios anteriores en tabla, pruebas y evidencia preservados. Sin procesos específicos de Leads detectados. Bloqueo .git/leads-seguimiento.lock adquirido y liberado al finalizar; solo coordina ejecuciones que lo respeten.
+- Revisión de código: requireBearer se ejecuta antes de leer el cuerpo; se mantuvo esa protección. El cuerpo null provocaba TypeError fuera del try; JSON inválido se convertía en objeto vacío y otros valores no objeto entraban en lógica de creación. Oportunidad/fallo reproducidos únicamente con pruebas locales.
+- Entorno propio identificado: Vitest Node, manejador POST real y autenticación real con clave sintética aislada; configuración de base y todas las operaciones de contactos simuladas. getPrismaClient falla deliberadamente si alguien intenta usarlo. Sin servidor, HTTP externo, base real ni secretos cargados.
+- Antes: seis casos de contrato inválido fallaron (null, array, cadena, booleano, número y JSON incompleto). Benchmark de 100 solicitudes null: 100 excepciones sin respuesta controlada; cero consultas y cero operaciones de contactos. before-tests.txt y before.json conservan evidencia.
+- Cambio: app/api/prospects/route.ts devuelve 400 INVALID_PAYLOAD para JSON inválido o valor que no sea objeto no nulo ni array; solo después usa CreateProspectPayload. Objetos válidos conservan flujo existente; esquema de campos y acciones quedan sin cambios.
+- Pruebas nuevas: lib/__tests__/prospects-payload-route.test.ts contiene seis rechazos, comprobación de 401 antes de parsear/operar, objeto válido con contacto sintético sin generar borrador y medición aislada. Ninguna prueba ejecuta outreach, SMTP, WhatsApp o Jobs; dichas funciones están simuladas y se comprueba que no se llamen.
+- Después: 21 archivos / 105 pruebas aprobadas, exit 0; build completo y TypeScript exit 0. Sin cambio visual; no corresponde revisión de UI. git diff --check sin errores de contenido, aviso CRLF únicamente.
+- Métricas de 100 solicitudes sintéticas: antes 6.047 ms, 0 rechazos controlados / 100 excepciones; después 5.343 ms, 100 rechazos 400 / 0 excepciones. Cero consultas y cero operaciones de contactos en ambos. Tiempos de mocks no demuestran rendimiento real; mejora acreditada de validación y manejo del error.
+- No se acredita aislamiento usuario/organización con estas pruebas; no se cambian autenticación, alcance de datos ni permisos. Se verifica rechazo sin credenciales en este endpoint, no una auditoría completa. Una implementación, sin bloqueos/reintentos.
+- Sin producción, contactos reales, comunicaciones, migraciones, commit, push, merge o despliegue. Ninguna automatización modificada.
+- Archivos: app/api/prospects/route.ts; lib/__tests__/prospects-payload-route.test.ts; este registro; outputs/leads-seguimiento/2026-11-10/{before-tests.txt,before.json,after.json,tests.txt,build.txt,payload.patch}.
+
+Siguiente paso: revisar validación de ids y acciones masivas con fixtures, manteniendo controles de autenticación y sin ejecutar efectos reales. Búsqueda global y métricas PostgreSQL propias siguen pendientes. Publicación pendiente.

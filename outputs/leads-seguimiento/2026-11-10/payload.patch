@@ -1,0 +1,17 @@
+diff --git a/app/api/prospects/route.ts b/app/api/prospects/route.ts
+index 4efa5a4..26ec2d8 100644
+--- a/app/api/prospects/route.ts
++++ b/app/api/prospects/route.ts
+@@ -105,7 +105,11 @@ export async function POST(request: NextRequest) {
+     return fail("DATABASE_CONFIG_MISSING", configError, 503);
+   }
+ 
+-  const payload = (await request.json().catch(() => ({}))) as CreateProspectPayload;
++  const input: unknown = await request.json().catch(() => null);
++  if (!input || typeof input !== "object" || Array.isArray(input)) {
++    return fail("INVALID_PAYLOAD", "El cuerpo debe ser un objeto JSON válido.", 400);
++  }
++  const payload = input as CreateProspectPayload;
+ 
+   if (payload.action) {
+     return handleLegacyDashboardAction(payload);

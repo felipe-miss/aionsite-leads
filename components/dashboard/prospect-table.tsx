@@ -158,7 +158,7 @@ export function ProspectTable({
 }: ProspectTableProps) {
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
-  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [storedSelectedIds, setSelectedIds] = useState<string[]>([]);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const [busyContactId, setBusyContactId] = useState<string | null>(null);
@@ -339,9 +339,15 @@ export function ProspectTable({
     : hasPagination
     ? filteredRecords.slice((safeCurrentPage - 1) * pageSize, safeCurrentPage * pageSize)
     : filteredRecords;
+  const selectableIds = new Set(
+    paginatedRecords.filter((record) => !isSendDisabled(record)).map((record) => record.id)
+  );
+  const selectedIds = storedSelectedIds.filter((id) => selectableIds.has(id));
 
   useEffect(() => {
-    const visibleIds = new Set(filteredRecords.map((record) => record.id));
+    const visibleIds = new Set(
+      paginatedRecords.filter((record) => !isSendDisabled(record)).map((record) => record.id)
+    );
 
     setSelectedIds((current) => {
       const next = current.filter((id) => visibleIds.has(id));
@@ -352,7 +358,7 @@ export function ProspectTable({
 
       return next;
     });
-  }, [filteredRecords]);
+  }, [paginatedRecords, endpoint]);
 
   useEffect(() => {
     setSelectedIds([]);
@@ -432,6 +438,7 @@ export function ProspectTable({
   }
 
   function runAction(action: string) {
+    if (!selectedIds.length) return;
     setError("");
     setSuccess("");
 
@@ -565,7 +572,7 @@ export function ProspectTable({
         <>
           <input
             className="crm-search"
-            placeholder="Buscar negocio, email o ciudad"
+            placeholder={serverPaginated ? "Buscar en esta página" : "Buscar negocio, email o ciudad"}
             value={query}
             onChange={(event) => setQuery(event.target.value)}
           />
@@ -586,7 +593,44 @@ export function ProspectTable({
           ) : null}
         </>
       }
-      emptyState={<div className="empty-state">{emptyLabel}</div>}
+      footer={<>
+      {hasPagination && totalVisibleCount > pageSize ? (
+        <div className="crm-pagination">
+          <button
+            type="button"
+            className="crm-pagination__btn"
+            disabled={safeCurrentPage <= 1}
+            onClick={() => navigateToPage(safeCurrentPage - 1)}
+          >
+            Anterior
+          </button>
+          <span className="crm-pagination__info">
+            Pagina {safeCurrentPage} de {totalPages}
+            <span className="crm-pagination__total"> - {totalVisibleCount} registros</span>
+          </span>
+          <button
+            type="button"
+            className="crm-pagination__btn"
+            disabled={safeCurrentPage >= totalPages}
+            onClick={() => navigateToPage(safeCurrentPage + 1)}
+          >
+            Siguiente
+          </button>
+        </div>
+      ) : hasPagination && totalCount !== undefined ? (
+        <div className="crm-pagination">
+          <span className="crm-pagination__info">{totalVisibleCount} registros</span>
+        </div>
+      ) : null}
+
+      </>}
+      emptyState={
+        <div className="empty-state">
+          {query.trim() || statusFilter !== "all"
+            ? serverPaginated ? "No hay coincidencias en esta página." : "No hay coincidencias con los filtros actuales."
+            : emptyLabel}
+        </div>
+      }
     >
       <div className="panel__actions">
         {actions.map((action) => (
@@ -787,35 +831,6 @@ export function ProspectTable({
           })}
         </tbody>
       </table>
-
-      {hasPagination && totalVisibleCount > pageSize ? (
-        <div className="crm-pagination">
-          <button
-            type="button"
-            className="crm-pagination__btn"
-            disabled={safeCurrentPage <= 1}
-            onClick={() => navigateToPage(safeCurrentPage - 1)}
-          >
-            Anterior
-          </button>
-          <span className="crm-pagination__info">
-            Pagina {safeCurrentPage} de {totalPages}
-            <span className="crm-pagination__total"> - {totalVisibleCount} registros</span>
-          </span>
-          <button
-            type="button"
-            className="crm-pagination__btn"
-            disabled={safeCurrentPage >= totalPages}
-            onClick={() => navigateToPage(safeCurrentPage + 1)}
-          >
-            Siguiente
-          </button>
-        </div>
-      ) : hasPagination && totalCount !== undefined ? (
-        <div className="crm-pagination">
-          <span className="crm-pagination__info">{totalVisibleCount} registros</span>
-        </div>
-      ) : null}
 
       {detailRecord ? (
         <div className="crm-drawer-layer" role="presentation" onMouseDown={() => setDetailRecord(null)}>

@@ -1,0 +1,52 @@
+{
+  "environment": "browser with synthetic fixtures; mocked fetch",
+  "elapsedMs": 836.317,
+  "databaseQueries": 0,
+  "externalRequests": 0,
+  "results": [
+    {
+      "check": "hidden selection disables bulk action",
+      "passed": true
+    },
+    {
+      "check": "bulk action contains only visible contacts",
+      "passed": true
+    },
+    {
+      "check": "search removes hidden selections",
+      "passed": true
+    },
+    {
+      "check": "page change clears selection",
+      "passed": true
+    },
+    {
+      "check": "returning to page does not restore cleared selection",
+      "passed": true
+    },
+    {
+      "check": "stage filter clears selection without restoring it",
+      "passed": true
+    },
+    {
+      "check": "server page search states its limited scope",
+      "passed": true
+    },
+    {
+      "check": "unmatched server page search does not claim the collection is empty",
+      "passed": true
+    },
+    {
+      "check": "empty page search retains server pagination",
+      "passed": false
+    },
+    {
+      "check": "empty page search can request the next server page",
+      "passed": false
+    },
+    {
+      "check": "no external requests",
+      "passed": true
+    }
+  ]
+}

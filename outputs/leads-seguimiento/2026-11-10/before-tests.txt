@@ -1,0 +1,62 @@
+
+> aionsite-leads@1.10.45 test
+> vitest run lib/__tests__/prospects-payload-route.test.ts
+
+(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+
+ RUN  v4.1.11 C:/Users/mizo_/Documents/Trabajo/Personal/aionsite-leads
+
+ ❯ lib/__tests__/prospects-payload-route.test.ts (9 tests | 6 failed) 22ms
+     × rejects malformed or non-object JSON null before any contact operation 6ms
+     × rejects malformed or non-object JSON [] before any contact operation 3ms
+     × rejects malformed or non-object JSON "texto" before any contact operation 1ms
+     × rejects malformed or non-object JSON true before any contact operation 1ms
+     × rejects malformed or non-object JSON 123 before any contact operation 1ms
+     × rejects malformed or non-object JSON { before any contact operation 1ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 6 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  lib/__tests__/prospects-payload-route.test.ts > contact payload boundary in isolated test environment > rejects malformed or non-object JSON null before any contact operation
+TypeError: Cannot read properties of null (reading 'action')
+ ❯ Module.POST app/api/prospects/route.ts:110:15
+    108|   const payload = (await request.json().catch(() => ({}))) as CreatePr…
+    109|
+    110|   if (payload.action) {
+       |               ^
+    111|     return handleLegacyDashboardAction(payload);
+    112|   }
+ ❯ lib/__tests__/prospects-payload-route.test.ts:37:24
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/6]⎯
+
+ FAIL  lib/__tests__/prospects-payload-route.test.ts > contact payload boundary in isolated test environment > rejects malformed or non-object JSON [] before any contact operation
+ FAIL  lib/__tests__/prospects-payload-route.test.ts > contact payload boundary in isolated test environment > rejects malformed or non-object JSON "texto" before any contact operation
+ FAIL  lib/__tests__/prospects-payload-route.test.ts > contact payload boundary in isolated test environment > rejects malformed or non-object JSON true before any contact operation
+ FAIL  lib/__tests__/prospects-payload-route.test.ts > contact payload boundary in isolated test environment > rejects malformed or non-object JSON 123 before any contact operation
+ FAIL  lib/__tests__/prospects-payload-route.test.ts > contact payload boundary in isolated test environment > rejects malformed or non-object JSON { before any contact operation
+AssertionError: expected 201 to be 400 // Object.is equality
+
+- Expected
++ Received
+
+- 400
++ 201
+
+ ❯ lib/__tests__/prospects-payload-route.test.ts:38:31
+     36|     "rejects malformed or non-object JSON %s before any contact operat…
+     37|       const response = await POST(request(body));
+     38|       expect(response.status).toBe(400);
+       |                               ^
+     39|       expect(await response.json()).toMatchObject({ ok: false, error: …
+     40|       expect(mocks.create).not.toHaveBeenCalled();
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/6]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  6 failed | 3 passed (9)
+   Start at  13:03:06
+   Duration  695ms (transform 62ms, setup 0ms, import 307ms, tests 22ms, environment 0ms)
+

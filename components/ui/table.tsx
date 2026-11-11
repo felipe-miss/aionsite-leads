@@ -6,6 +6,7 @@ type TableProps = {
   description?: string;
   actions?: ReactNode;
   emptyState?: ReactNode;
+  footer?: ReactNode;
   hasRows: boolean;
   children: ReactNode;
 };
@@ -15,12 +16,14 @@ export function Table({
   description,
   actions,
   emptyState,
+  footer,
   hasRows,
   children,
 }: TableProps) {
   return (
     <Section title={title} description={description} actions={actions}>
       {hasRows ? <div className="crm-table-wrap">{children}</div> : emptyState}
+      {footer}
     </Section>
   );
 }

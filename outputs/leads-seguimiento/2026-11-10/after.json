@@ -1,0 +1,9 @@
+{
+  "environment": "mock-only; actual auth with synthetic key",
+  "requests": 100,
+  "rejected": 100,
+  "thrown": 0,
+  "databaseCalls": 0,
+  "contactOperations": 0,
+  "elapsedMs": 5.343
+}
