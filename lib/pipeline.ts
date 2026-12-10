@@ -28,7 +28,6 @@ import {
 import type { ComparableProspect, ProspectCandidate } from "@/lib/types";
 import { inferWebsiteSignal } from "@/lib/website-signals";
 import { findEmailFromWebsite } from "@/providers/email-finder";
-import { crawlWebsiteInCrawlSite } from "@/providers/crawl-site";
 import { searchBusinesses } from "@/providers/google-places";
 import { searchSocialBusinesses } from "@/providers/social-search";
 import { buildCommercialSignals } from "@/lib/review-analysis";
@@ -189,26 +188,15 @@ function selectFinalProspects(candidates: ProspectCandidate[]) {
   return selected;
 }
 
+// The search no longer sends every candidate to Crawl-Site: that filled the SEO tool with
+// businesses that were later discarded. SEO crawls are requested per prospect from its
+// detail page (lib/prospect-crawls.ts), which is also what the outreach PDF relies on.
 async function enrichProspectEmail(prospect: ProspectCandidate) {
-  const crawlPromise = crawlWebsiteInCrawlSite(prospect.website)
-    .then((crawl) => crawl?.runId || "")
-    .catch((error) => {
-      console.warn(`[prospect-run] No se pudo registrar el crawl de ${prospect.name}: ${error instanceof Error ? error.message : "error"}`);
-      return "";
-    });
-
   if (prospect.email) {
-    return {
-      prospect: { ...prospect, crawlSiteRunId: await crawlPromise },
-      fetchCount: 0,
-      emailFound: 1,
-    };
+    return { prospect, fetchCount: 0, emailFound: 1 };
   }
 
-  const [enrichment, crawlSiteRunId] = await Promise.all([
-    findEmailFromWebsite(prospect.website),
-    crawlPromise,
-  ]);
+  const enrichment = await findEmailFromWebsite(prospect.website);
   const normalized = normalizeEmail(enrichment.email);
 
   return {
@@ -220,7 +208,6 @@ async function enrichProspectEmail(prospect: ProspectCandidate) {
       hasWhatsappCta: enrichment.audit.hasWhatsappCta,
       hasContactCta: enrichment.audit.hasContactCta,
       isMobileFriendly: enrichment.audit.isMobileFriendly,
-      crawlSiteRunId,
       lastCheckedAt: nowIso(),
     },
     fetchCount: enrichment.fetchCount,
