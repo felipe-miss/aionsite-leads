@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { SearchSpec } from "@/lib/types";
 import {
-  buildDataForSeoMapsPayload, estimateDataForSeoMapsCost, getProspectSearchProvider, mapDataForSeoItemToProspect, searchBusinessesWithDataForSeo,
+  buildDataForSeoMapsPayload, estimateDataForSeoMapsCost, parseProspectSearchProvider, mapDataForSeoItemToProspect, searchBusinessesWithDataForSeo,
 } from "@/providers/dataforseo-maps";
 
 afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
@@ -12,10 +12,12 @@ const okResponse = (items: unknown[], cost = 0.002) => new Response(JSON.stringi
 
 describe("dataforseo maps provider", () => {
   it("stays on Google Places unless DataForSEO is chosen explicitly", () => {
-    vi.stubEnv("PROSPECT_SEARCH_PROVIDER", "");
-    expect(getProspectSearchProvider()).toBe("google-places");
     vi.stubEnv("PROSPECT_SEARCH_PROVIDER", "dataforseo-maps");
-    expect(getProspectSearchProvider()).toBe("dataforseo-maps");
+    expect(parseProspectSearchProvider(undefined)).toBe("google-places");
+    expect(parseProspectSearchProvider("google-places")).toBe("google-places");
+    expect(parseProspectSearchProvider("otra")).toBe("google-places");
+    expect(parseProspectSearchProvider("dataforseo-maps")).toBe("dataforseo-maps");
+    expect(parseProspectSearchProvider("dataforseo")).toBe("dataforseo-maps");
   });
 
   it("builds a Mexico-wide payload with the query text and a bounded depth", () => {

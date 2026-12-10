@@ -29,7 +29,7 @@ import type { ComparableProspect, ProspectCandidate } from "@/lib/types";
 import { inferWebsiteSignal } from "@/lib/website-signals";
 import { findEmailFromWebsite } from "@/providers/email-finder";
 import { searchBusinesses } from "@/providers/google-places";
-import { getProspectSearchProvider, searchBusinessesWithDataForSeo } from "@/providers/dataforseo-maps";
+import { searchBusinessesWithDataForSeo, type ProspectSearchProvider } from "@/providers/dataforseo-maps";
 import { searchSocialBusinesses } from "@/providers/social-search";
 import { buildCommercialSignals } from "@/lib/review-analysis";
 import { CRM_PROMPT_VERSION } from "@/lib/crm-prompts";
@@ -273,7 +273,8 @@ function buildCreateProspectData(prospect: ProspectCandidate, runId: string) {
 const PIPELINE_DEADLINE_MS = Number(process.env.PIPELINE_DEADLINE_MS ?? 220_000);
 const MINIMUM_PROSPECTS_TO_SAVE = 15;
 
-export async function runProspectSearch(source = "google-places") {
+export async function runProspectSearch(provider: ProspectSearchProvider = "google-places") {
+  const source = provider;
   const pipelineStart = Date.now();
   const prisma = getPrismaClient();
   const metrics = {
@@ -302,8 +303,8 @@ export async function runProspectSearch(source = "google-places") {
       },
     });
 
-    // Same result shape from either source; DataForSEO is opt-in because every request is paid.
-    const googlePlacesResult = getProspectSearchProvider() === "dataforseo-maps"
+    // Same result shape from either source; DataForSEO only when this run asked for it.
+    const googlePlacesResult = provider === "dataforseo-maps"
       ? await searchBusinessesWithDataForSeo(SEARCHES_FOR_RUN)
       : await searchBusinesses(SEARCHES_FOR_RUN);
     metrics.googlePlacesRequests = googlePlacesResult.requestCount;
