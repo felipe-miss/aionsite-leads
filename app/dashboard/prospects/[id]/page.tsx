@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { getProspectDetail } from "@/lib/prospects";
+import { ProspectNotFoundError } from "@/lib/prospect-errors";
 import { buildProspectOutreachDraft } from "@/lib/outreach";
 import { getLeadTypeLabel } from "@/lib/lead-types";
 import { getProspectDisplayStatus } from "@/lib/prospect-status";
@@ -52,8 +53,9 @@ export default async function ProspectDetailPage({ params }: PageContext) {
 
   try {
     prospect = await getProspectDetail(id);
-  } catch {
-    notFound();
+  } catch (error) {
+    if (error instanceof ProspectNotFoundError) notFound();
+    throw error;
   }
 
   const draft = buildProspectOutreachDraft(prospect, "first_contact");
