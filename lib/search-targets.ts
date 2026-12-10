@@ -471,7 +471,7 @@ export const DEFAULT_SEARCH_NICHES: SearchNicheTarget[] = [
   },
 ];
 
-function normalizeKey(value: string) {
+export function normalizeKey(value: string) {
   return normalizeWhitespace(value)
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")

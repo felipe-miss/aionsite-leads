@@ -1,6 +1,7 @@
 import { getPrismaClient } from "@/lib/db";
 import { runProspectSearch } from "@/lib/pipeline";
 import type { ProspectSearchProvider } from "@/providers/dataforseo-maps";
+import type { ManualSearchPlan } from "@/lib/search-config";
 import { autoPrepareProspectsForOutreach } from "@/lib/prospects";
 import {
   DATABASE_ENV_KEYS,
@@ -35,8 +36,8 @@ export function getRunExecutionConfigError() {
   );
 }
 
-export async function executeProspectRun(provider: ProspectSearchProvider = "google-places") {
-  const result = await runProspectSearch(provider);
+export async function executeProspectRun(provider: ProspectSearchProvider = "google-places", plan?: ManualSearchPlan) {
+  const result = await runProspectSearch(provider, plan);
   const automation = await autoPrepareProspectsForOutreach({
     runId: result.runId,
   });

@@ -25,7 +25,7 @@ import {
   hasRatingOpportunity,
   scoreProspect,
 } from "@/lib/prospect-scoring";
-import type { ComparableProspect, ProspectCandidate } from "@/lib/types";
+import type { ComparableProspect, ProspectCandidate, SearchSpec } from "@/lib/types";
 import { inferWebsiteSignal } from "@/lib/website-signals";
 import { findEmailFromWebsite } from "@/providers/email-finder";
 import { searchBusinesses } from "@/providers/google-places";
@@ -273,13 +273,18 @@ function buildCreateProspectData(prospect: ProspectCandidate, runId: string) {
 const PIPELINE_DEADLINE_MS = Number(process.env.PIPELINE_DEADLINE_MS ?? 220_000);
 const MINIMUM_PROSPECTS_TO_SAVE = 15;
 
-export async function runProspectSearch(provider: ProspectSearchProvider = "google-places") {
+export async function runProspectSearch(
+  provider: ProspectSearchProvider = "google-places",
+  plan: { searches: SearchSpec[]; socialSearches: SearchSpec[] } = { searches: SEARCHES_FOR_RUN, socialSearches: SOCIAL_SEARCHES_FOR_RUN }
+) {
+  const runSearches = plan.searches;
+  const runSocialSearches = plan.socialSearches;
   const source = provider;
   const pipelineStart = Date.now();
   const prisma = getPrismaClient();
   const metrics = {
     source,
-    searchesCount: SEARCHES_FOR_RUN.length,
+    searchesCount: runSearches.length,
     placesFound: 0,
     duplicatesFiltered: 0,
     emailsFound: 0,
@@ -305,15 +310,15 @@ export async function runProspectSearch(provider: ProspectSearchProvider = "goog
 
     // Same result shape from either source; DataForSEO only when this run asked for it.
     const googlePlacesResult = provider === "dataforseo-maps"
-      ? await searchBusinessesWithDataForSeo(SEARCHES_FOR_RUN)
-      : await searchBusinesses(SEARCHES_FOR_RUN);
+      ? await searchBusinessesWithDataForSeo(runSearches)
+      : await searchBusinesses(runSearches);
     metrics.googlePlacesRequests = googlePlacesResult.requestCount;
     metrics.placesFound = googlePlacesResult.candidates.length;
 
-    const socialResult = await searchSocialBusinesses(SOCIAL_SEARCHES_FOR_RUN);
+    const socialResult = await searchSocialBusinesses(runSocialSearches);
     const socialCandidates = socialResult.candidates;
     console.log(
-      `[prospect-run] Social search requests: ${socialResult.requestCount} (${SOCIAL_SEARCHES_FOR_RUN.length} search specs x 2 domains).`
+      `[prospect-run] Social search requests: ${socialResult.requestCount} (${runSocialSearches.length} search specs x 2 domains).`
     );
     console.log(
       `[prospect-run] Social candidates encontrados: ${socialCandidates.length}.`
