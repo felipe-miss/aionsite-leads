@@ -2,7 +2,7 @@ import type { ProspectCandidate, SearchSpec } from "@/lib/types";
 import { getFirstEnvValue } from "@/lib/env";
 
 // Alternative to providers/google-places.ts with the same return shape, so the pipeline can switch
-// with PROSPECT_SEARCH_PROVIDER=dataforseo-maps. Every request is paid: see estimateDataForSeoMapsCost.
+// when a manual run asks for provider "dataforseo-maps". Every request is paid: see estimateDataForSeoMapsCost.
 const DATAFORSEO_MAPS_URL = "https://api.dataforseo.com/v3/serp/google/maps/live/advanced";
 const MEXICO_LOCATION_CODE = 2484;
 // Observed price: ~US$0.002 per task for each block of 100 results.
@@ -31,8 +31,11 @@ export type DataForSeoMapsResult = {
   costUsd: number;
 };
 
-export function getProspectSearchProvider(): "google-places" | "dataforseo-maps" {
-  return getFirstEnvValue(["PROSPECT_SEARCH_PROVIDER"]) === "dataforseo-maps" ? "dataforseo-maps" : "google-places";
+export type ProspectSearchProvider = "google-places" | "dataforseo-maps";
+
+// DataForSEO is paid per request, so it only runs when a manual search asks for it; cron always uses Google Places.
+export function parseProspectSearchProvider(value: unknown): ProspectSearchProvider {
+  return value === "dataforseo-maps" || value === "dataforseo" ? "dataforseo-maps" : "google-places";
 }
 
 function getCredentials() {
