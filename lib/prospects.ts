@@ -1,5 +1,6 @@
 import { Prisma, type ProspectStatus } from "@/generated/prisma";
 import { getPrismaClient } from "@/lib/db";
+import { ProspectNotFoundError } from "@/lib/prospect-errors";
 import { findDuplicate } from "@/lib/dedupe";
 import { createManualProspect } from "@/lib/manual-prospects";
 import { getWhatsAppPhoneFromUrl } from "@/lib/contact-links";
@@ -111,7 +112,7 @@ const prospectDetailSelect = {
     },
   },
   contactEvents: {
-    orderBy: { createdAt: "desc" },
+    orderBy: [{ createdAt: "desc" }, { id: "asc" }],
     take: 10,
     select: {
       id: true,
@@ -345,9 +346,12 @@ export function parseLimit(value: string | null, fallback = 20) {
     return fallback;
   }
 
-  const parsed = Number.parseInt(value, 10);
+  if (!/^\d+$/.test(value.trim())) {
+    return null;
+  }
+  const parsed = Number(value);
 
-  if (!Number.isFinite(parsed) || parsed <= 0) {
+  if (!Number.isSafeInteger(parsed) || parsed <= 0) {
     return null;
   }
 
@@ -366,7 +370,7 @@ export async function listProspects(options: {
 
   const prospects = await prisma.prospect.findMany({
     where,
-    orderBy: { createdAt: "desc" },
+    orderBy: [{ createdAt: "desc" }, { id: "asc" }],
     take: safeLimit,
     select: prospectListSelect,
   });
@@ -382,7 +386,7 @@ export async function getProspectDetail(id: string) {
   });
 
   if (!prospect) {
-    throw new Error("Prospecto no encontrado.");
+    throw new ProspectNotFoundError();
   }
 
   return serializeProspectDetail(prospect);
@@ -519,7 +523,7 @@ export async function transitionProspects(ids: string[], config: TransitionConfi
 
     for (const record of matchingRecords) {
       await tx.prospect.update({
-        where: { id: record.id },
+        where: { id: record.id, status: record.status },
         data: {
           ...(config.data || {}),
           status: config.nextStatus,
@@ -560,6 +564,19 @@ export async function transitionProspect(id: string, config: TransitionConfig) {
 }
 
 export async function updateProspect(id: string, input: ProspectUpdateInput) {
+  if (input.nextFollowupAt && !Number.isFinite(new Date(input.nextFollowupAt).getTime())) {
+    throw new Error("La fecha de seguimiento no es válida.");
+  }
+  for (const [field, label] of [
+    ["meetingAt", "reunión"],
+    ["proposalAt", "propuesta"],
+    ["closedAt", "cierre"],
+  ] as const) {
+    const value = input[field];
+    if (value && !Number.isFinite(new Date(value).getTime())) {
+      throw new Error(`La fecha de ${label} no es válida.`);
+    }
+  }
   const prisma = getPrismaClient();
   const current = await prisma.prospect.findUnique({
     where: { id },
@@ -784,8 +801,8 @@ export async function updateProspect(id: string, input: ProspectUpdateInput) {
 
   const duplicateCandidate = {
     name: String(data.name || current.name),
-    email: String(data.email || current.email),
-    phone: String(data.phone || current.phone),
+    email: typeof data.email === "string" ? data.email : current.email,
+    phone: typeof data.phone === "string" ? data.phone : current.phone,
   };
   const comparisonPool = await prisma.prospect.findMany({
     where: {

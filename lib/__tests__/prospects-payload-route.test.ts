@@ -32,6 +32,31 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllEnvs());
 
 describe("contact payload boundary in isolated test environment", () => {
+  it("returns a safe conflict response when a selected contact changes concurrently", async () => {
+    mocks.db.mockReturnValue({});
+    mocks.transition.mockRejectedValue(Object.assign(new Error("private database details"), { code: "P2025" }));
+    const response = await POST(request('{"action":"rejectRecords","ids":["fixture"]}'));
+    expect(response.status).toBe(409);
+    const body = await response.json();
+    expect(body).toMatchObject({ ok: false, error: { code: "PROSPECT_CONFLICT" } });
+    expect(body.error.message).not.toContain("private database details");
+    expect(body.error.message).toContain("Actualiza");
+  });
+
+  it("measures 100 simulated conflict responses without a database", async () => {
+    mocks.db.mockReturnValue({});
+    mocks.transition.mockRejectedValue(Object.assign(new Error("fixture conflict"), { code: "P2025" }));
+    const start = performance.now();
+    let conflicts = 0;
+    for (let index = 0; index < 100; index++) {
+      if ((await POST(request('{"action":"rejectRecords","ids":["fixture"]}'))).status === 409) conflicts++;
+    }
+    if (process.env.LEADS_CONFLICT_EVIDENCE) writeFileSync(process.env.LEADS_CONFLICT_EVIDENCE,
+      JSON.stringify({ environment: "isolated route with mocked transition", requests: 100, conflicts,
+        simulatedOperations: mocks.transition.mock.calls.length, realDatabaseQueries: 0,
+        elapsedMs: Number((performance.now() - start).toFixed(3)) }, null, 2));
+  });
+
   it.each([undefined, [], "p1", [null], [1], [""], [" "]])(
     "rejects invalid bulk selection %j before accessing data", async ids => {
       const response = await POST(request(JSON.stringify({ action: "rejectRecords", ids })));

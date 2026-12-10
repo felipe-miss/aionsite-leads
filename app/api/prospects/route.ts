@@ -83,10 +83,10 @@ export async function GET(request: NextRequest) {
         limit,
       },
     });
-  } catch (error) {
+  } catch {
     return fail(
       "PROSPECT_LIST_FAILED",
-      error instanceof Error ? error.message : "No se pudieron listar los prospectos.",
+      "No se pudieron listar los prospectos.",
       500
     );
   }
@@ -299,6 +299,9 @@ async function handleLegacyDashboardAction(payload: ProspectActionPayload) {
         return fail("UNSUPPORTED_ACTION", "Acción no soportada.", 400);
     }
   } catch (error) {
+    if (error && typeof error === "object" && "code" in error && error.code === "P2025") {
+      return fail("PROSPECT_CONFLICT", "Un prospecto cambió durante la acción. Actualiza la página y revisa la selección.", 409);
+    }
     return fail(
       "LEGACY_ACTION_FAILED",
       error instanceof Error ? error.message : "No se pudo completar la acción.",

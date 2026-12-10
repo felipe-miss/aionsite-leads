@@ -45,3 +45,10 @@ outputs/getxo-tiendas-deporte-2026-09-25/fuentes-notas-preview.png
 outputs/getxo-tiendas-deporte-2026-09-25/prospectos-getxo-preview.png
 outputs/getxo-tiendas-deporte-2026-09-25/tiendas-deporte-getxo.xlsx.inspect.ndjson
 outputs/getxo-tiendas-deporte-2026-09-25/node_modules/
+
+# Local WhatsApp session and generated reports
+/.data/whatsapp-profile/
+/.impeccable/critique/
+/outputs/critique-????-??-??/
+/outputs/leads-seguimiento/????-??-??/
+/outputs/leads-seguimiento/PROGRESS.md

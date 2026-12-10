@@ -24,15 +24,18 @@ function diceCoefficient(left: string, right: string) {
     return 0;
   }
 
-  const remaining = [...rightBigrams];
+  const remaining = new Map<string, number>();
+  for (const bigram of rightBigrams) {
+    remaining.set(bigram, (remaining.get(bigram) || 0) + 1);
+  }
   let matches = 0;
 
   for (const bigram of leftBigrams) {
-    const matchIndex = remaining.indexOf(bigram);
+    const count = remaining.get(bigram) || 0;
 
-    if (matchIndex >= 0) {
+    if (count > 0) {
       matches += 1;
-      remaining.splice(matchIndex, 1);
+      remaining.set(bigram, count - 1);
     }
   }
 
