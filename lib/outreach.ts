@@ -5,6 +5,7 @@ import {
   resolveLeadType,
 } from "@/lib/lead-types";
 import { buildOpportunity } from "@/lib/opportunity";
+import { buildSeoCrawlerDraft, isSeoCrawlerProspect } from "@/lib/seo-crawler-outreach";
 
 const SERVICES_CANVA_URL = "https://canva.link/uk8xoudaah19yry";
 
@@ -36,6 +37,11 @@ type OutreachProspect = {
   recommendedSite: string;
   pitchAngle: string;
   primaryType?: string | null;
+  source?: string | null;
+  segmentIdeal?: string | null;
+  recommendedOffer?: string | null;
+  painPoint?: string | null;
+  evidence?: unknown;
 };
 
 const FIRST_CONTACT_VARIANTS = ["a", "b", "c", "d"] as const satisfies readonly OutreachScriptVariant[];
@@ -226,6 +232,15 @@ export function buildProspectOutreachDraft(
   prospect: OutreachProspect,
   type: OutreachMessageType = "first_contact"
 ) {
+  // Prospects imported from Crawl-Site are offered SEO Crawler, not a website.
+  if (isSeoCrawlerProspect(prospect)) {
+    const crawlerType = type === "followup" || type === "followup_1" ? "followup_1"
+      : type === "followup_2" ? "followup_2"
+      : type === "followup_3" || type === "closing" ? "followup_3"
+      : "first_contact";
+    const draft = buildSeoCrawlerDraft(prospect, crawlerType);
+    return { ...draft, html: null, type: crawlerType === "first_contact" ? type : crawlerType, scriptVariant: null };
+  }
   if (getProspectLanguage({ languageCode: prospect.languageCode || "es", city: prospect.city }) !== "es") {
     const localizedType = type === "first_contact" ? "first_contact" : type;
     if (localizedType !== "first_contact") return { ...buildLocalizedFollowupDraft(prospect, localizedType), type: localizedType === "closing" ? "followup_3" as const : localizedType, scriptVariant: null };

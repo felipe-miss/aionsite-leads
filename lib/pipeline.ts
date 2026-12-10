@@ -29,6 +29,7 @@ import type { ComparableProspect, ProspectCandidate } from "@/lib/types";
 import { inferWebsiteSignal } from "@/lib/website-signals";
 import { findEmailFromWebsite } from "@/providers/email-finder";
 import { searchBusinesses } from "@/providers/google-places";
+import { getProspectSearchProvider, searchBusinessesWithDataForSeo } from "@/providers/dataforseo-maps";
 import { searchSocialBusinesses } from "@/providers/social-search";
 import { buildCommercialSignals } from "@/lib/review-analysis";
 import { CRM_PROMPT_VERSION } from "@/lib/crm-prompts";
@@ -301,7 +302,10 @@ export async function runProspectSearch(source = "google-places") {
       },
     });
 
-    const googlePlacesResult = await searchBusinesses(SEARCHES_FOR_RUN);
+    // Same result shape from either source; DataForSEO is opt-in because every request is paid.
+    const googlePlacesResult = getProspectSearchProvider() === "dataforseo-maps"
+      ? await searchBusinessesWithDataForSeo(SEARCHES_FOR_RUN)
+      : await searchBusinesses(SEARCHES_FOR_RUN);
     metrics.googlePlacesRequests = googlePlacesResult.requestCount;
     metrics.placesFound = googlePlacesResult.candidates.length;
 

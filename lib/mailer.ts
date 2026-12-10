@@ -19,6 +19,7 @@ import {
   validateManualProspect,
 } from "@/lib/manual-prospects";
 import { buildProspectOutreachDraft, type OutreachMessageType } from "@/lib/outreach";
+import { isSeoCrawlerProspect, SEO_CRAWLER_BRANDING } from "@/lib/seo-crawler-outreach";
 import { getProspectScoreCard } from "@/lib/prospect-scoring";
 import { normalizeEmail } from "@/lib/normalizers";
 import { getTimeZoneParts } from "@/lib/mexico-city-time";
@@ -104,6 +105,11 @@ type MailerProspect = Pick<
   | "primaryType"
   | "crawlSiteRunId"
   | "lastError"
+  | "source"
+  | "segmentIdeal"
+  | "recommendedOffer"
+  | "painPoint"
+  | "evidence"
 >;
 
 const MAILER_PROSPECT_SELECT = {
@@ -140,6 +146,11 @@ const MAILER_PROSPECT_SELECT = {
   primaryType: true,
   crawlSiteRunId: true,
   lastError: true,
+  source: true,
+  segmentIdeal: true,
+  recommendedOffer: true,
+  painPoint: true,
+  evidence: true,
 } satisfies Prisma.ProspectSelect;
 
 // A skip whose reason cannot change between scheduler runs (no email, priority
@@ -289,12 +300,16 @@ async function sendCustomEmailWithTransporter(params: {
   message: string;
   report?: CrawlEmailReport | null;
   attachment?: { filename: string; content: Buffer };
+  prospect?: Pick<Prospect, "source" | "recommendedOffer">;
 }) {
+  const branding = params.prospect && isSeoCrawlerProspect(params.prospect)
+    ? SEO_CRAWLER_BRANDING
+    : { ctaLabel: "Platicar con AionSite" };
   const email = renderPremiumOutreachEmail({
     message: params.message,
     report: params.report,
     attachmentName: params.attachment?.filename,
-    ctaLabel: "Platicar con AionSite",
+    ...branding,
   });
   const trackingId = params.prospectId && isEmailTrackingConfigured() ? randomUUID() : "";
   const tracked = trackingId
@@ -645,6 +660,7 @@ export async function sendInitialProspectEmails(
       const info = await sendCustomEmailWithTransporter({
         transporter,
         prospectId: record.id,
+        prospect: record,
         to: record.email,
         subject: record.subject.trim(),
         message: record.message.trim(),
@@ -867,6 +883,7 @@ export async function sendDueFollowupEmails(
       const info = await sendCustomEmailWithTransporter({
         transporter,
         prospectId: record.id,
+        prospect: record,
         to: record.email,
         subject: draft.subject,
         message: draft.message,
@@ -1064,6 +1081,7 @@ export async function sendProspectEmailById(input: {
     const info = await sendCustomEmailWithTransporter({
       transporter,
       prospectId: prospect.id,
+      prospect,
       to: prospect.email,
       subject,
       message,
