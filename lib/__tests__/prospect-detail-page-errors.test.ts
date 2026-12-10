@@ -25,6 +25,8 @@ it("measures synthetic page failures without real persistence", async () => {
   mocks.detail.mockRejectedValue(new Error("synthetic persistence failure"));
   const start = performance.now();
   for (let i = 0; i < 100; i++) { try { await Page(context()); } catch {} }
+  expect(mocks.detail).toHaveBeenCalledTimes(100);
+  expect(mocks.notFound).not.toHaveBeenCalled();
   if (process.env.LEADS_PAGE_ERROR_EVIDENCE) writeFileSync(process.env.LEADS_PAGE_ERROR_EVIDENCE,
     JSON.stringify({ requests: 100, falseNotFound: mocks.notFound.mock.calls.length,
       simulatedReads: mocks.detail.mock.calls.length, realQueries: 0, elapsedMs: performance.now() - start }, null, 2));
