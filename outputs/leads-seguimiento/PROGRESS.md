@@ -488,3 +488,14 @@ Siguiente paso: revisar GET detalle para errores de persistencia sin confundir c
 
 Siguiente paso: revisar consumidores de getProspectDetail y respuesta de error tipada ante ausencia; ampliar regresión sin tocar otros flujos. PostgreSQL propio de prueba pendiente.
 - Validación adicional: build aprobado (exit 0).
+
+## 2026-12-10 — errores de detalle en dashboard
+- Nuevas instrucciones aplicadas: rama agentes, fetch origin agentes y comparación HEAD...origin/agentes 0/0 antes de editar (77ba34a). Checkout inicialmente limpio; cambios previos ya presentes en esta base. Sin worktrees duplicados. Sin AGENTS.md físico en repositorio/ancestros comprobados; instrucciones del chat aplicadas. Sin procesos identificados del proyecto/vitest; bloqueo CreateNew adquirido.
+- Revisados consumidores de getProspectDetail: API y página/metadata. Reproducido con página real, servicio y navegación simulados: fallo de persistencia se convertía en notFound. Una prueba fallaba/dos pasaban.
+- Implementado: página usa notFound solo para ProspectNotFoundError; otros errores se propagan al manejo existente. Metadata conserva título genérico. No se añade diseño ni interfaz nueva; verificación de navegación por prueba de función, sin navegador.
+- 100 fallos sintéticos: antes 100 falsos notFound/100 lecturas simuladas/1.298 ms; después 0/100/0.485 ms. Consultas reales 0/0. No es medición de rendimiento PostgreSQL ni certificación de error visual en navegador.
+- Probado: 37 archivos/298 pruebas aprobadas (base actual incluye pruebas externas previas); build exit 0; git diff --check aprobado. Ausencia legítima conserva notFound y fallo interno conserva identidad del error. No verifica aislamiento real usuario/organización.
+- Archivos: app/dashboard/prospects/[id]/page.tsx; lib/__tests__/prospect-detail-page-errors.test.ts; este registro; outputs/leads-seguimiento/2026-12-10/{before.json,after.json,reference-tests.txt,tests.txt,build.txt,change.patch}.
+- Un intento; sin bloqueos nuevos. Implementado y probado localmente en agentes; publicación pendiente por límite de automatización. Sin commit/push, merge, producción, datos reales, migraciones, mensajes ni Jobs/outreach/SMTP/WhatsApp.
+
+Siguiente paso: revisar pruebas de error con rechazos no Error y confirmar ausencia legítima en consumidores, sin ampliar alcance visual. PostgreSQL propio de prueba pendiente.
