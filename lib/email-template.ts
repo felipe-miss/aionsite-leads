@@ -1,5 +1,6 @@
 import type { Prospect } from "@/generated/prisma";
 import { normalizeProspectLanguage, type ProspectLanguage } from "@/lib/prospect-language";
+import { buildSeoCrawlerDraft, isSeoCrawlerProspect, SEO_CRAWLER_BRANDING } from "@/lib/seo-crawler-outreach";
 
 const BRAND_NAME = "AionSite";
 const BRAND_EMAIL = "contacto@aionsite.com.mx";
@@ -33,6 +34,11 @@ export type ProspectEmailModel = Pick<
 > & {
   userRatingCount?: number | null;
   primaryType?: string | null;
+  source?: string | null;
+  segmentIdeal?: string | null;
+  recommendedOffer?: string | null;
+  painPoint?: string | null;
+  evidence?: unknown;
 };
 
 export function getProspectLanguage(prospect: Pick<ProspectEmailModel, "languageCode" | "city">): ProspectLanguage {
@@ -155,6 +161,9 @@ export function renderPremiumOutreachEmail(params: {
   report?: CrawlEmailReport | null;
   attachmentName?: string;
   ctaLabel?: string;
+  ctaUrl?: string;
+  tagline?: string;
+  preheader?: string;
 }) {
   const reportHtml = params.report
     ? `<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="margin:8px 0 22px;background:#f3f8fa;border-left:4px solid #12a6a0;border-radius:4px;"><tr><td style="padding:18px 20px;"><p style="margin:0 0 8px;color:#102a43;font-size:16px;font-weight:700;">Resumen de la revisión</p><p style="margin:0 0 12px;color:#334155;font-size:14px;line-height:1.6;">${escapeHtml(params.report.headline)}</p>${params.report.findings.map((finding) => `<p style="margin:0 0 10px;color:#334155;font-size:14px;line-height:1.6;"><strong style="color:#102a43;">${escapeHtml(finding.title)}</strong> · observado en ${finding.pageCount} ${finding.pageCount === 1 ? "página" : "páginas"}. ${escapeHtml(finding.impact)}</p>`).join("")}<p style="margin:10px 0 0;color:#64748b;font-size:12px;line-height:1.55;">${escapeHtml(params.report.scopeNote)}</p></td></tr></table>`
@@ -163,18 +172,18 @@ export function renderPremiumOutreachEmail(params: {
     ? `<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="margin:0 0 20px;background:#f8fafc;border:1px solid #dbe4ec;border-radius:8px;"><tr><td style="padding:13px 16px;color:#334155;font-size:13px;line-height:1.5;"><strong style="color:#102a43;">Informe adjunto</strong><br>${escapeHtml(params.attachmentName)} · PDF</td></tr></table>`
     : "";
   const ctaHtml = params.ctaLabel
-    ? `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 20px;"><tr><td bgcolor="#102a43" style="border-radius:6px;"><a href="${BRAND_WHATSAPP_URL}" style="display:inline-block;padding:13px 20px;color:#ffffff;font-size:14px;font-weight:700;text-decoration:none;">${escapeHtml(params.ctaLabel)}</a></td></tr></table>`
+    ? `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 20px;"><tr><td bgcolor="#102a43" style="border-radius:6px;"><a href="${escapeHtml(params.ctaUrl || BRAND_WHATSAPP_URL)}" style="display:inline-block;padding:13px 20px;color:#ffffff;font-size:14px;font-weight:700;text-decoration:none;">${escapeHtml(params.ctaLabel)}</a></td></tr></table>`
     : "";
   const reportText = params.report
     ? `\n\nResumen de la revisión\n${params.report.headline}${params.report.findings.map((finding) => `\n- ${finding.title}: observado en ${finding.pageCount} ${finding.pageCount === 1 ? "página" : "páginas"}. ${finding.impact}`).join("")}\n\n${params.report.scopeNote}`
     : "";
   const attachmentText = params.attachmentName ? `\n\nInforme PDF adjunto: ${params.attachmentName}` : "";
   const contactText = `\n\n${BRAND_NAME} · ${BRAND_EMAIL}\nTeléfono: ${BRAND_PHONE}\nSi prefieres, responde directamente a este correo.`;
-  const preheader = params.report?.headline || "Una idea concreta para mejorar la presencia digital de tu negocio.";
+  const preheader = params.report?.headline || params.preheader || "Una idea concreta para mejorar la presencia digital de tu negocio.";
 
   return {
     text: `${params.message.trim()}${reportText}${attachmentText}${contactText}`,
-    html: `<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body style="margin:0;padding:0;background:#f2f5f7;font-family:Arial,Helvetica,sans-serif;color:#102a43;"><div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent;">${escapeHtml(preheader)}</div><table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" bgcolor="#f2f5f7"><tr><td align="center" style="padding:28px 12px;"><table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="max-width:620px;background:#ffffff;border:1px solid #e1e8ee;border-radius:10px;overflow:hidden;"><tr><td height="5" bgcolor="#12a6a0" style="height:5px;font-size:0;line-height:0;">&nbsp;</td></tr><tr><td style="padding:25px 30px 12px;"><span style="color:#102a43;font-size:22px;font-weight:700;letter-spacing:-0.4px;">${BRAND_NAME}</span><span style="padding-left:9px;color:#12a6a0;font-size:11px;font-weight:700;letter-spacing:1px;text-transform:uppercase;">Presencia digital</span></td></tr><tr><td style="padding:15px 30px 8px;">${renderMessageBlocks(params.message)}${reportHtml}${attachmentHtml}${ctaHtml}</td></tr><tr><td style="padding:18px 30px 24px;border-top:1px solid #e8edf1;color:#64748b;font-size:12px;line-height:1.6;">${BRAND_NAME} · <a href="mailto:${BRAND_EMAIL}" style="color:#087f8c;text-decoration:none;">${BRAND_EMAIL}</a><br>Teléfono: <a href="tel:${BRAND_PHONE_TEL}" style="color:#087f8c;text-decoration:none;">${BRAND_PHONE}</a><br>Si prefieres, responde directamente a este correo.</td></tr></table></td></tr></table></body></html>`,
+    html: `<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body style="margin:0;padding:0;background:#f2f5f7;font-family:Arial,Helvetica,sans-serif;color:#102a43;"><div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent;">${escapeHtml(preheader)}</div><table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" bgcolor="#f2f5f7"><tr><td align="center" style="padding:28px 12px;"><table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="max-width:620px;background:#ffffff;border:1px solid #e1e8ee;border-radius:10px;overflow:hidden;"><tr><td height="5" bgcolor="#12a6a0" style="height:5px;font-size:0;line-height:0;">&nbsp;</td></tr><tr><td style="padding:25px 30px 12px;"><span style="color:#102a43;font-size:22px;font-weight:700;letter-spacing:-0.4px;">${BRAND_NAME}</span><span style="padding-left:9px;color:#12a6a0;font-size:11px;font-weight:700;letter-spacing:1px;text-transform:uppercase;">${escapeHtml(params.tagline || "Presencia digital")}</span></td></tr><tr><td style="padding:15px 30px 8px;">${renderMessageBlocks(params.message)}${reportHtml}${attachmentHtml}${ctaHtml}</td></tr><tr><td style="padding:18px 30px 24px;border-top:1px solid #e8edf1;color:#64748b;font-size:12px;line-height:1.6;">${BRAND_NAME} · <a href="mailto:${BRAND_EMAIL}" style="color:#087f8c;text-decoration:none;">${BRAND_EMAIL}</a><br>Teléfono: <a href="tel:${BRAND_PHONE_TEL}" style="color:#087f8c;text-decoration:none;">${BRAND_PHONE}</a><br>Si prefieres, responde directamente a este correo.</td></tr></table></td></tr></table></body></html>`,
   };
 }
 
@@ -335,7 +344,14 @@ function buildLocalizedEmail(prospect: ProspectEmailModel, variant: EmailVariant
   return buildMessage({ subject, greeting, paragraphs: [...localized.paragraphs], ctaText: localized.cta, ctaButtonLabel: localized.button });
 }
 
+function buildSeoCrawlerEmail(prospect: ProspectEmailModel) {
+  const draft = buildSeoCrawlerDraft(prospect, "first_contact");
+  const html = renderPremiumOutreachEmail({ message: draft.message, ...SEO_CRAWLER_BRANDING }).html;
+  return { subject: draft.subject, text: draft.message, html };
+}
+
 export function buildEmail(prospect: ProspectEmailModel, variant: EmailVariant = "a") {
+  if (isSeoCrawlerProspect(prospect)) return buildSeoCrawlerEmail(prospect);
   if (getProspectLanguage(prospect) !== "es") return buildLocalizedEmail(prospect, variant);
   if (variant === "b") {
     return buildVariantB(prospect);
