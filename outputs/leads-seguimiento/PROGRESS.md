@@ -177,3 +177,314 @@ Estado: implementado y probado localmente, pendiente de publicar. Mejora única:
 - Sin commit, push, merge o despliegue. No se modificaron automatizaciones.
 
 Siguiente paso: comprobar límites y selección ante cambios concurrentes de estado con fixtures, antes de añadir nuevas reglas. Búsqueda global y PostgreSQL propio de prueba permanecen pendientes. Publicación pendiente.
+
+## Automatización continuada 2026-11-12
+
+Estado: implementado y probado localmente; pendiente de publicar. Mejora única: proteger transiciones de contactos frente a cambios concurrentes de estado.
+
+- Leído registro e instrucciones recibidas; no se encontraron AGENTS.md en repositorio/ancestros inspeccionados. Inicio limpio en main sincronizada; base observada 79e4e53. Cambios previos ya integrados por trabajo externo, conservados. Bloqueo .git/leads-seguimiento.lock adquirido y liberado; no se detuvieron procesos ajenos. La inspección de procesos no identifica por sí sola todas las sesiones de editores.
+- Fallo reproducido únicamente con fixture: se lee contacto approved; antes del update su estado simulado pasa a replied. La escritura anterior condicionada solo por id podía sobrescribir el nuevo estado y registrar una transición desde un estado obsoleto.
+- Cambio mínimo: lib/prospects.ts, transitionProspects, update condicionado por id y status leído. Un cambio concurrente de estado produce conflicto P2025 y no se crea el evento de ese registro. Se mantiene transacción existente; no se cambia arquitectura ni contrato de permisos.
+- Pruebas: lib/__tests__/prospect-transition-concurrency.test.ts. Dos pruebas fallaron antes (conflicto y condición de escritura), dos pasaron. Después se comprueba conflicto sin evento, transición válida con historial y rechazo de estado inicial no permitido.
+- Entorno propio identificado: Vitest Node con cliente, transacción, registros e historial completamente simulados. El mock de transacción ejecuta callback pero no simula rollback: no se afirma haber probado atomicidad PostgreSQL de un lote con escrituras previas. No se ejecutaron consultas reales ni tareas Jobs, outreach, SMTP o WhatsApp.
+- Medición de 100 conflictos sintéticos: antes 0 conflictos detectados, 300 operaciones simuladas y 100 eventos simulados, 0.457 ms; después 100 conflictos detectados, 200 operaciones simuladas y 0 eventos, 1.320 ms. Consultas reales cero en ambos. No se afirma mejora de latencia: la corrección evita sobrescrituras y eventos incorrectos; falta medir con PostgreSQL propio.
+- Validación final: 23 archivos / 122 pruebas aprobadas, exit 0; build completo con TypeScript exit 0. Primer build señaló tipo demasiado amplio en config del fixture; corregido con Parameters<typeof transitionProspects>[1] y segundo build aprobado. No hubo segundo cambio funcional ni bloqueo pendiente.
+- Sin cambios visuales. git diff --check sin errores de contenido, solo aviso CRLF. No se modifica autenticación ni alcance por usuario/organización; aislamiento multiorganización sigue sin acreditarse con mocks.
+- Alcance: detecta cambios de estado entre lectura y escritura; no detecta un estado que cambie y vuelva al valor anterior, ni protege otros campos frente a cambios concurrentes. Esos casos requieren análisis independiente.
+- Archivos: lib/prospects.ts; lib/__tests__/prospect-transition-concurrency.test.ts; este registro. Evidencia recuperable: outputs/leads-seguimiento/2026-11-12/{before-tests.txt,before.json,after.json,tests.txt,build.txt,transition.patch}.
+- Sin datos reales alterados, comunicaciones, migraciones, commit, push, merge, despliegue o cambios en automatizaciones. Sin servidor/puerto abierto.
+
+Siguiente paso: revisar cómo se presenta el conflicto de transición en la respuesta API, con fixtures y sin ejecutar operaciones reales. Prueba de rollback y rendimiento real pendiente de PostgreSQL propio identificado. Publicación pendiente.
+
+## Automatización 2026-11-13
+
+Estado: implementado y probado localmente, pendiente de publicar. Mejora única: respuesta de conflicto controlada para acciones de contactos que encuentran P2025.
+
+- Retomado registro e instrucciones de conversación. No se encontraron AGENTS.md en repositorio ni ancestros. Conservados cambios pendientes de concurrencia del día anterior. Sin procesos Node específicos de Leads detectados; bloqueo local adquirido y liberado al finalizar, válido solo entre ejecuciones que lo respeten.
+- Fallo reproducido: transición simulada rechaza con P2025 y mensaje interno; ruta devolvía 500 LEGACY_ACTION_FAILED con detalles del error. La prueba nueva esperaba 409 y falló antes de editar. No se ejecutó ninguna transición real.
+- Cambio: app/api/prospects/route.ts, catch de acciones legacy, mapea P2025 a 409 PROSPECT_CONFLICT y mensaje español para actualizar página/revisar selección. No expone el mensaje interno para este caso. Otros errores conservan tratamiento existente.
+- Pruebas añadidas a lib/__tests__/prospects-payload-route.test.ts: conflicto seguro y medición de 100 respuestas simuladas. Se mantienen pruebas de autenticación y validación anteriores.
+- Antes: 100 solicitudes, 0 respuestas 409, 100 operaciones simuladas, 0 consultas reales, 6.610 ms. Después: 100 respuestas 409, mismas 100 operaciones simuladas, 0 consultas reales, 8.080 ms. No se afirma aceleración: mejora de manejo de conflictos y confidencialidad del mensaje.
+- Validación: 23 archivos / 124 pruebas aprobadas, exit 0. Primer build compiló y pasó TypeScript pero falló al leer un módulo interno de Next con UNKNOWN read; se conservó build-attempt-1.txt. Un reintento del mismo build sin editar código terminó exit 0. Máximo dos intentos cumplido.
+- Entorno propio: Vitest Node, ruta y auth reales con clave sintética; base y servicios simulados. Sin base real, secretos, tráfico externo, producción, Jobs, SMTP, outreach, WhatsApp, comunicaciones ni migraciones. Sin servidor/puertos abiertos.
+- Sin cambio visual, no corresponde inspección de UI. Permisos y alcance usuario/organización sin cambios; aislamiento multiorganización y rollback PostgreSQL siguen sin acreditarse. git diff --check sin errores de contenido, aviso CRLF únicamente.
+- Archivos: app/api/prospects/route.ts; lib/__tests__/prospects-payload-route.test.ts; este registro. Evidencias en outputs/leads-seguimiento/2026-11-13: before-tests.txt, before.json, after.json, tests.txt, build-attempt-1.txt, build.txt, conflict.patch.
+- Sin commit, push, merge, despliegue ni cambios en automatizaciones. Se conserva implementación pendiente de 2026-11-12.
+
+Siguiente paso: revisar otras rutas de transición para tratamiento consistente de conflictos, usando solo fixtures. Pendiente PostgreSQL propio de prueba para atomicidad y rendimiento real. Publicación pendiente.
+
+## Automatización 2026-11-17 — martes bugs y seguridad
+
+Estado: implementado y probado localmente, pendiente de publicar. Mejora única: manejar conflicto concurrente en rechazo individual de prospectos sin exponer detalles internos.
+
+- Retomado registro e instrucciones de conversación. Sin AGENTS.md en repositorio/ancestros inspeccionados. Conservados todos los cambios locales de 2026-11-12/13. Sin procesos Node específicos de Leads detectados. Bloqueo local adquirido y liberado; solo coordina ejecuciones que lo respetan.
+- Reproducción únicamente en entorno propio Vitest: POST /api/prospects/fixture/reject con autenticación sintética válida, servicio rejectProspect simulado rechazando con P2025 y mensaje privado. Antes devolvía 400 con detalles internos; prueba esperaba 409 seguro y falló. Cuatro pruebas restantes pasaron.
+- Implementación: app/api/prospects/[id]/reject/route.ts mapea P2025 a 409 PROSPECT_CONFLICT, indicando actualizar página/revisar estado. Otros errores mantienen contrato previo. No se alteran datos, permisos ni lógica de transición.
+- Pruebas nuevas en lib/__tests__/prospect-reject-conflict.test.ts: 401 antes de operar, 409 sin detalles internos, éxito 200, validación 400 existente y medición aislada de 100 conflictos.
+- Métricas antes/después: 100 solicitudes, respuestas 409 de 0 a 100; 100 operaciones simuladas en ambos, cero consultas reales; 4.756 / 6.883 ms. No se afirma mejora de latencia ni rendimiento PostgreSQL; mejora de clasificación del error y confidencialidad.
+- Validación final: 24 archivos / 129 pruebas aprobadas, exit 0; build completo y TypeScript exit 0. Sin cambio visual, no corresponde inspección de UI. Revisión del cambio limitada al catch y preservación de autenticación previa a operación. Una implementación, sin bloqueos ni reintentos.
+- Entorno propio: Vitest Node, ruta y requireBearer reales con clave sintética, configuración y servicio de contactos simulados. Sin servidor/puertos, datos reales, base de datos, comunicaciones, Jobs, SMTP, outreach, WhatsApp, migraciones ni pruebas sobre terceros/producción.
+- No se acredita aislamiento usuario/organización ni atomicidad PostgreSQL con este arnés. Sin commit, push, merge, despliegue ni modificación de automatizaciones.
+- Archivos: ruta de rechazo; test nuevo; este registro. Evidencias: outputs/leads-seguimiento/2026-11-17/{before-tests.txt,before.json,after.json,tests.txt,build.txt,reject-conflict.patch}.
+
+Siguiente paso: comprobar respuestas de conflicto en otras rutas que consumen transitionProspect, sin ampliar a acciones reales. Pendiente PostgreSQL propio identificado para transacciones y métricas reales. Publicación pendiente.
+
+## Automatización 2026-11-19
+
+Estado: implementado y probado localmente; pendiente de publicar. Mejora única: respuesta segura de conflicto en aprobación individual, coherente con rechazo y acciones masivas.
+
+- Retomado registro e instrucciones de conversación; sin AGENTS.md en repositorio/ancestros inspeccionados. main sincronizada al iniciar; conservados cambios locales y archivos de crítica existentes. No se detectaron procesos Node específicos de Leads. Bloqueo local adquirido y liberado; solo coordina ejecuciones que lo respeten.
+- Fallo reproducido en POST /api/prospects/fixture/approve: servicio simulado rechaza con P2025 y mensaje interno; antes devolvía 400 PROSPECT_APPROVE_FAILED con ese mensaje. Prueba nueva de 409 seguro falló antes del cambio; cuatro restantes pasaron.
+- Cambio en app/api/prospects/[id]/approve/route.ts: mapea P2025 a 409 PROSPECT_CONFLICT con indicación de actualizar página/revisar estado, sin devolver detalles internos. No cambia aprobación, permisos, autenticación ni alcance de datos. Otros errores mantienen comportamiento previo.
+- lib/__tests__/prospect-approve-conflict.test.ts reutiliza patrón de rechazo: 401 previo a operación, 409 seguro, éxito 200, error existente 400 y medición de 100 respuestas simuladas.
+- Referencia antes/después: 100 solicitudes, respuestas 409 de 0 a 100, mismas 100 operaciones simuladas y cero consultas reales. Tiempos 4.411 / 13.235 ms, sin afirmación de aceleración: son mediciones de mocks y manejo de errores.
+- Validación final: 25 archivos / 134 pruebas aprobadas, exit 0; build completo y TypeScript exit 0. git diff --check del archivo sin errores. Sin cambio visual ni necesidad de revisión UI. Una implementación; sin bloqueos/reintentos.
+- Entorno propio: Vitest Node, ruta y autenticación reales con clave sintética, configuración y servicio de contactos simulados. No se ejecutaron aprobaciones, Jobs, outreach, SMTP, WhatsApp o comunicaciones reales. Sin datos reales, secretos, base de datos, servidor, puertos o migraciones.
+- No se acredita aislamiento multiorganización ni rollback PostgreSQL con estas pruebas. Sin commit, push, merge, despliegue o modificación de automatizaciones.
+- Archivos: ruta de aprobación; test nuevo; este registro. Evidencias outputs/leads-seguimiento/2026-11-19/{before-tests.txt,before.json,after.json,tests.txt,build.txt,approve-conflict.patch}.
+
+Siguiente paso: revisar contrato y validación del siguiente seguimiento (nextFollowupAt) con datos sintéticos, sin añadir nuevas reglas comerciales. PostgreSQL propio sigue pendiente para atomicidad y métricas reales. Correcciones de la crítica visual siguen pendientes de elección de alcance; no se implementaron desde esta automatización. Publicación pendiente.
+
+## Automatización 2026-11-20
+
+Estado: implementado y probado localmente; pendiente de publicar. Mejora única: rechazar fechas de próximo seguimiento no interpretables antes de acceder a datos.
+
+- Leído registro e instrucciones de conversación; sin AGENTS.md en repositorio/ancestros inspeccionados. Conservados cambios pendientes de días anteriores y crítica visual. No se detectaron procesos Node específicos de Leads. Bloqueo local adquirido y liberado; solo coordina ejecuciones que lo respetan.
+- Oportunidad demostrada en updateProspect: nextFollowupAt se convertía con new Date sin validar, después de leer el prospecto. Tres fixtures no interpretables llegaban al límite de base simulado en vez de recibir error de fecha claro. Tres pruebas nuevas fallaron antes de editar; cinco pasaron.
+- Cambio en lib/prospects.ts: guarda inicial para nextFollowupAt no vacío cuya conversión produce fecha no finita; lanza La fecha de seguimiento no es válida. antes de getPrismaClient. null, cadena vacía, undefined y fechas interpretables conservan contrato previo.
+- No se impone formato ISO estricto, zona horaria nueva, límite de fecha pasada ni validación de calendario con rollover; tales reglas no se inventaron. Otros campos de fecha permanecen fuera del cambio acotado.
+- Pruebas en lib/__tests__/prospect-followup-validation.test.ts: tres inválidas, cuatro valores admitidos que alcanzan el límite simulado y medición de 100 inválidas. Los casos admitidos prueban pasar esta validación, no persistencia real.
+- Métricas antes/después: 100 intentos inválidos, errores específicos de validación de 0 a 100; accesos al cliente simulado de 100 a 0; consultas reales cero. Tiempos 1.659 / 0.666 ms. No es benchmark PostgreSQL ni prueba de mejora de latencia en producción; se acredita eliminación de acceso innecesario para entradas inválidas.
+- Verificación final: 26 archivos / 142 pruebas aprobadas, exit 0; build completo y TypeScript exit 0. git diff --check sin errores de contenido, solo aviso CRLF. Una implementación, sin bloqueos/reintentos.
+- Entorno propio Vitest Node, servicio real y acceso a base simulado que lanza error deliberadamente; sin conexiones ni consultas reales, secretos, contactos reales, Jobs, SMTP, outreach, WhatsApp, comunicaciones o migraciones. Sin servidor/puertos abiertos.
+- Sin cambio visual, no corresponde inspección UI. Permisos y alcance usuario/organización sin cambios; aislamiento multiorganización y atomicidad PostgreSQL no acreditados.
+- Archivos: lib/prospects.ts; lib/__tests__/prospect-followup-validation.test.ts; este registro. Evidencia recuperable outputs/leads-seguimiento/2026-11-20/{before-tests.txt,before.json,after.json,tests.txt,build.txt,followup.patch}.
+- Sin commit, push, merge, despliegue ni cambios en automatizaciones.
+
+Siguiente paso: revisar semántica de campos omitidos frente a null en PATCH de contactos mediante fixtures, antes de cambiar contrato. PostgreSQL propio identificado y alcance de correcciones visuales siguen pendientes. Publicación pendiente.
+
+## Automatización 2026-11-21
+
+Estado: implementado y probado localmente; pendiente de publicar. Mejora única: conservar semántica de campos omitidos en PATCH de contactos.
+
+- Leído registro e instrucciones de conversación. Sin AGENTS.md en repositorio/ancestros inspeccionados. Conservados cambios pendientes y crítica existentes. Sin procesos Node específicos de Leads detectados; bloqueo local adquirido y liberado, solo coordina ejecuciones que lo respeten.
+- Fallo demostrado: PATCH con solo nextAction construía un objeto con 35 claves, 34 undefined. updateProspect distingue presencia mediante operadores in, por lo que una clave omitida por el cliente se trataba como presente y podía activar validación de nombre/ciudad o limpieza de campos. Se reprodujo el contrato incorrecto en la frontera ruta-servicio, sin datos reales.
+- La primera comparación flexible del mock ignoraba claves undefined; se ajustó a toStrictEqual y la prueba falló antes de modificar producto. No se aceptó ese falso positivo como evidencia. Cuatro pruebas restantes pasaron.
+- Cambio mínimo en app/api/prospects/[id]/route.ts: filtrar únicamente undefined del objeto normalizado antes de updateProspect. null y cadenas vacías explícitas conservan significado; no se eliminan esos valores. No se modificó contrato de campos, permisos ni servicio de persistencia.
+- lib/__tests__/prospect-patch-omission.test.ts verifica edición parcial exacta, null explícito, valores vacíos, autenticación previa y medición de 100 PATCH sintéticos. El servicio de actualización está simulado: no se afirma persistencia PostgreSQL verificada.
+- Métricas antes/después: 100 solicitudes, claves por actualización de 35 a 1; mismas 100 operaciones de servicio simuladas y cero consultas reales. Tiempos 5.635 / 7.545 ms; no se afirma aceleración ni reducción de consultas reales. Se acredita exactitud de la información enviada al servicio.
+- Validación final: 27 archivos / 147 pruebas aprobadas, exit 0; build completo y TypeScript exit 0. git diff --check sin errores de contenido, aviso CRLF únicamente. Una implementación funcional, sin bloqueos/reintentos de build.
+- Entorno propio: Vitest Node, ruta y auth reales con clave sintética, configuración y servicio simulados. Sin base de datos, secretos, producción, contactos reales, comunicaciones, Jobs, outreach, SMTP, WhatsApp, migraciones, servidor o puertos abiertos.
+- Sin cambio visual. No se acredita aislamiento multiorganización o atomicidad PostgreSQL. Sin commit, push, merge, despliegue o modificación de automatizaciones.
+- Archivos: ruta PATCH; test nuevo; este registro. Evidencias outputs/leads-seguimiento/2026-11-21/{before-tests.txt,before.json,after.json,tests.txt,build.txt,patch-omission.patch}.
+
+Siguiente paso: probar integración de edición parcial con updateProspect y base simulada para verificar que fechas y responsable persistidos se conservan, sin ampliar a datos reales. PostgreSQL propio identificado sigue pendiente para métricas reales. Publicación pendiente.
+
+## Automatización 2026-11-22
+
+Estado: cobertura de integración ampliada y probada; sin nuevo cambio funcional del producto. Correcciones locales anteriores siguen pendientes de publicar.
+
+- Leídos registro e instrucciones; sin AGENTS.md en repositorio/ancestros inspeccionados. Conservados cambios y crítica existentes. Sin procesos Node específicos de Leads detectados. Bloqueo local adquirido y liberado; solo coordina ejecuciones que lo respeten.
+- Oportunidad demostrada: la prueba de 2026-11-21 simulaba updateProspect y no acreditaba que la ruta y el servicio reales conservaran responsable/seguimiento. Se añadió lib/__tests__/prospect-partial-edit-integration.test.ts con PATCH, autenticación y updateProspect reales, sustituyendo únicamente acceso de datos por memoria.
+- Tres pruebas integradas aprobadas: modificar nextAction conserva owner, nextFollowupAt, name y contactName y registra historial; null explícito permite borrar seguimiento sin borrar responsable; 100 ediciones conservan campos persistidos en el fixture.
+- No se inventó un fallo ni se modificó lógica de producción: la mejora acotada es cubrir la conexión que antes no se probaba. Primera referencia y verificación final aprobaron, sin bloqueos ni reintentos.
+- Medición de referencia/verificación: 100 ediciones sintéticas, 400 operaciones simuladas (lectura, comparación de duplicados, escritura e historial) en ambas; cero consultas reales. Tiempos 12.728 / 14.216 ms, sin afirmación de mejora de rendimiento. No existe cambio de algoritmo antes/después en esta ejecución.
+- Suite final: 28 archivos / 150 pruebas aprobadas, exit 0; build completo con TypeScript exit 0. Sin cambio visual, no corresponde revisar UI.
+- Entorno propio: Vitest Node, clave y URL de base sintéticas; getPrismaClient completamente sustituido, sin conexión. Registros e historial solo en memoria. No se cargaron secretos ni datos reales. Sin Jobs, SMTP, outreach, WhatsApp, comunicaciones, migraciones, servidor o puertos.
+- El mock transaccional no implementa rollback ni comprueba aislamiento PostgreSQL o entre organizaciones; esas garantías siguen fuera de lo verificado.
+- Archivos: test nuevo; este registro; outputs/leads-seguimiento/2026-11-22/{reference-tests.txt,reference.json,verification.json,tests.txt,build.txt}.
+- Sin commit, push, merge, despliegue ni cambios en automatizaciones. No se requiere acción del usuario por esta verificación saludable.
+
+Siguiente paso: revisar el coste de búsqueda de duplicados en ediciones parciales con datos sintéticos; demostrar oportunidad y preservar criterios de coincidencia antes de optimizar. PostgreSQL propio de prueba y publicación siguen pendientes.
+
+## 2026-11-23 — comparación de nombres duplicados
+- Exclusión: bloqueo cooperativo adquirido con CreateNew; sin procesos identificados de este repositorio; cambios anteriores conservados. Sin AGENTS.md físico encontrado en repositorio y ancestros comprobados; aplicadas instrucciones del chat.
+- Oportunidad demostrada: Dice buscaba y eliminaba cada bigrama en un arreglo; coste cuadrático con nombres largos sin coincidencias. No se omite la comprobación de duplicados al editar parcialmente: cambiaría las reglas existentes.
+- Implementado: lib/dedupe.ts cuenta frecuencias con Map y consume cada coincidencia una sola vez. Conserva multiplicidad, umbrales, orden de registros y prioridad de razones. No cambia consultas, permisos ni interfaz.
+- Referencia sintética: 300 comparaciones de nombres largos, 546.532 ms; después 35.920 ms (93.4% menos en esta muestra). Consultas reales antes/después: 0/0; no es medición de PostgreSQL ni latencia de producción. Un resultado por fase, sin afirmar mejora para nombres habituales.
+- Probado: equivalencia con algoritmo anterior en 8100 pares deterministas, acentos, vacíos, bigramas repetidos y selección del primer registro. Suite completa: 29 archivos, 153 pruebas aprobadas. Build aprobado; git diff --check aprobado. Sin pruebas activas externas ni contactos reales.
+- Archivos: lib/dedupe.ts; lib/__tests__/dedupe-equivalence.test.ts; este registro; outputs/leads-seguimiento/2026-11-23/{before.json,after.json,reference-tests.txt,tests.txt,build.txt,change.patch}.
+- Intentos: uno; ningún bloqueo nuevo. Sin commit, push, despliegue, migraciones, comunicaciones ni ejecución de Jobs/outreach/SMTP/WhatsApp.
+- Pendiente de publicar. PostgreSQL propio de prueba sigue pendiente; no se verificó aislamiento por usuario/organización en base real.
+
+Siguiente paso: martes, revisar bugs y seguridad del flujo de edición/duplicados mediante código y fixtures locales; preservar criterios y no consultar datos reales.
+
+## 2026-11-24 — martes: validación de edición y seguridad
+- Retomado registro. Sin AGENTS.md físico en repositorio ni ancestros comprobados; aplicadas instrucciones del chat. Sin procesos identificados de este repositorio/vitest; bloqueo cooperativo adquirido con CreateNew. Conservados todos los cambios previos.
+- Reproducido en entorno propio local: NextRequest y ruta PATCH reales, autenticación real con clave ficticia, servicio de actualización simulado, sin red/base real. Arrays y JSON malformado llegaban a updateProspect con objeto vacío; el servicio puede recalcular datos derivados y registrar una edición. Null devolvía 400 por excepción incidental. Referencia: 6 pruebas fallidas, 7 aprobadas.
+- Implementado: PATCH rechaza cuerpos no objeto, arrays y JSON malformado con INVALID_PAYLOAD/400 antes de actualizar, reutilizando patrón POST existente. Autenticación sigue antes del procesamiento; campos omitidos y null explícito conservan comportamiento probado.
+- Evidencia de 100 solicitudes sintéticas con array: antes 100 llamadas al servicio simulado en 5.179 ms; después 0 llamadas en 8.326 ms. Consultas reales 0/0. No se afirma mejora de latencia; evita operaciones inválidas. No se midió PostgreSQL ni aislamiento real por organización/usuario.
+- Probado: 29 archivos/161 pruebas aprobadas; build aprobado (exit 0); git diff --check aprobado. Sin interfaz modificada. Revisión de conexiones: auth, omisiones, null, actualización parcial y conflictos cubiertos por suite local.
+- Archivos: app/api/prospects/[id]/route.ts; lib/__tests__/prospect-patch-omission.test.ts; este registro; outputs/leads-seguimiento/2026-11-24/{reference-tests.txt,before.json,after.json,tests.txt,build.txt,change.patch}.
+- Un intento de corrección. Sin commit/push, despliegue, migraciones, datos reales, Jobs, outreach, SMTP, WhatsApp ni mensajes.
+- Implementado y probado localmente; pendiente de publicar.
+
+Siguiente paso prioritario: reproducir y corregir PATCH con objeto vacío o sin campos editables; actualmente puede recalcular derivados. PostgreSQL propio de prueba sigue pendiente.
+
+## 2026-11-25 — rechazo de ediciones vacías
+- Retomado pendiente prioritario. Sin AGENTS.md físico en repositorio ni ancestros comprobados; aplicadas instrucciones del chat. Sin procesos identificados del proyecto/vitest; bloqueo CreateNew adquirido y cambios previos conservados.
+- Reproducido con ruta real, autenticación ficticia local y servicio simulado: objetos vacíos, desconocidos o con tipos ignorados llegaban como {} al servicio. Cuatro casos fallaban antes de corregir (15 pasaban).
+- Implementado: después de seleccionar campos válidos, PATCH rechaza colección vacía con INVALID_PAYLOAD/400 antes de invocar updateProspect. Conserva null explícito permitido, cadenas vacías y ediciones parciales con campos desconocidos adicionales.
+- Medición local sintética, 100 objetos vacíos: antes 100 llamadas al servicio simulado/4.887 ms; después 0/9.447 ms. Consultas reales 0/0. Evita actualizaciones innecesarias; no demuestra menor latencia ni consultas PostgreSQL. No se verificó aislamiento real por organización/usuario.
+- Probado: 29 archivos/167 pruebas aprobadas; build exit 0; git diff --check aprobado. Suite cubre autenticación, omisiones, null, duplicados, conflictos y edición parcial. Sin cambio visual.
+- Archivos: app/api/prospects/[id]/route.ts; lib/__tests__/prospect-patch-omission.test.ts; este registro; outputs/leads-seguimiento/2026-11-25/{before.json,after.json,reference-tests.txt,tests.txt,build.txt,change.patch}.
+- Un intento de corrección. Implementado y probado localmente; publicación pendiente. Sin commit/push, producción, migraciones, comunicaciones ni tareas Jobs/outreach/SMTP/WhatsApp.
+
+Siguiente paso: reproducir la validación de campos de fecha meetingAt/proposalAt/closedAt con fixtures locales; revisar rechazo antes de acceder a persistencia. PostgreSQL propio de prueba sigue pendiente.
+
+## 2026-11-26 — fechas de reunión, propuesta y cierre
+- Retomado registro; revisadas instrucciones del chat y búsqueda AGENTS.md en repositorio/ancestros sin archivos encontrados. Sin procesos identificados del proyecto/vitest; bloqueo cooperativo CreateNew adquirido. Conservados cambios previos y .data/ ajeno sin abrirlo.
+- Reproducción propia local: updateProspect real con acceso a cliente de base sustituido por un límite que siempre lanza error; nueve casos de fechas inválidas llegaban a ese límite. Referencia 9 pruebas fallidas/21 aprobadas en archivo enfocado.
+- Implementado: valida meetingAt, proposalAt y closedAt antes de obtener cliente; error claro en español por fecha inválida. Mantiene contrato existente para undefined, null, cadena vacía y fecha válida. No cambia autorización, consultas ni criterios de duplicados.
+- Medición sintética de 100 fechas inválidas: antes 100 accesos al cliente simulado, 0 errores de validación, 1.198 ms; después 0 accesos, 100 errores correctos, 1.403 ms. Consultas reales 0/0; no se afirma mejora de latencia ni medición PostgreSQL.
+- Probado: suite completa 29 archivos/189 pruebas aprobadas; build exit 0; git diff --check aprobado. Revisados guardado de fechas y contrato opcional; sin cambios visuales. Aislamiento real por usuario/organización y persistencia PostgreSQL no verificados.
+- Archivos: lib/prospects.ts; lib/__tests__/prospect-followup-validation.test.ts; este registro; outputs/leads-seguimiento/2026-11-26/{before.json,after.json,reference-tests.txt,tests.txt,build.txt,change.patch}.
+- Un intento de corrección. Implementado y probado localmente; publicación pendiente. Sin commit/push, despliegue, migraciones, datos reales, mensajes ni Jobs/outreach/SMTP/WhatsApp.
+
+Siguiente paso: integrar fechas inválidas con PATCH real y persistencia simulada, comprobando respuesta 400 y ausencia de cambios/historial; revisar mensajes sin exponer detalles internos. PostgreSQL propio de prueba pendiente.
+
+## 2026-11-27 — integración de fechas con edición e historial
+- Retomado pendiente. Sin AGENTS.md físico en repositorio/ancestros comprobados; aplicadas instrucciones del chat. Sin procesos identificados del proyecto/vitest; bloqueo cooperativo CreateNew adquirido. Conservados cambios y .data/ ajeno sin abrirlo.
+- Oportunidad: la validación reciente tenía pruebas de servicio; faltaba comprobar su integración con PATCH real y ausencia de escrituras/eventos cuando la petición combina fecha inválida y siguiente acción.
+- Implementado: nueve casos nuevos en prospect-partial-edit-integration.test.ts. Seis casos verifican 400, cuerpo exacto seguro, registro sin cambios y cero lecturas/búsquedas/escrituras/eventos; tres casos verifican persistir fecha válida, limpiar con null y mantener responsable/historial. Ruta, servicio y autenticación reales con credenciales ficticias; persistencia en memoria simulada. Ningún cambio de producto necesario.
+- Referencia 100 ediciones sintéticas: 400 operaciones simuladas/16.130 ms; verificación 400/14.883 ms. Consultas reales 0/0. No constituye mejora de rendimiento; variación de ejecución local. Fechas inválidas no acceden a persistencia simulada.
+- Probado: suite completa 29 archivos/198 pruebas aprobadas; tras fortalecer cuerpo exacto, archivo enfocado 12 pruebas aprobadas; git diff --check aprobado. No se repitió build porque solo cambió cobertura de pruebas; build anterior aprobado el 26. Sin cambios visuales.
+- Limitaciones: mock transaccional no verifica rollback, PostgreSQL ni aislamiento real por usuario/organización. No se contactó producción ni terceros.
+- Archivos: lib/__tests__/prospect-partial-edit-integration.test.ts; este registro; outputs/leads-seguimiento/2026-11-27/{before.json,after.json,reference-tests.txt,tests.txt,focused-tests.txt}. Archivos locales recuperables.
+- Sin bloqueos nuevos, un intento. Pruebas implementadas y aprobadas; publicación pendiente. Sin commit/push, despliegue, datos reales, mensajes, migraciones ni Jobs/outreach/SMTP/WhatsApp. Verificación saludable sin acción requerida.
+
+Siguiente paso: revisar duplicados al borrar explícitamente email/teléfono; reproducir si el candidato usa el valor anterior en vez del valor vacío y comprobar criterios con fixtures locales. PostgreSQL propio de prueba pendiente.
+
+## 2026-11-28 — duplicados al limpiar email/teléfono
+- Retomado registro; sin AGENTS.md físico en repositorio/ancestros comprobados. Aplicadas instrucciones del chat. Sin procesos identificados del proyecto/vitest; bloqueo CreateNew adquirido. Conservados cambios ajenos y .data/ sin leer.
+- Reproducido en PATCH y servicio reales con autenticación ficticia y persistencia simulada: al limpiar email/teléfono, || reutilizaba el valor antiguo para buscar duplicados y rechazaba la corrección. Dos casos fallaban antes del cambio; 16 aprobados.
+- Implementado: candidato de duplicados usa valor nuevo cuando es string, incluida cadena vacía; campo omitido conserva valor anterior. Sin cambiar algoritmo, umbrales, consultas ni autorización.
+- Pruebas nuevas: limpiar email/teléfono duplicado se acepta; omitirlos sigue detectando duplicados; coincidencia por nombre sigue bloqueando. Medición 100 solicitudes: antes 0 aceptadas, 200 lecturas/0 escrituras simuladas, 10.769 ms; después 100 aceptadas, 200 lecturas/200 escrituras simuladas, 15.330 ms. Escrituras incluyen actualización y evento. Consultas reales 0/0; no es mejora de velocidad, es corrección funcional.
+- Probado: suite 29 archivos/204 pruebas aprobadas; build exit 0; git diff --check aprobado. Sin cambios visuales. No se verificó PostgreSQL, rollback ni aislamiento real por usuario/organización.
+- Archivos: lib/prospects.ts; lib/__tests__/prospect-partial-edit-integration.test.ts; este registro; outputs/leads-seguimiento/2026-11-28/{before.json,after.json,reference-tests.txt,tests.txt,build.txt,change.patch}.
+- Un intento, sin bloqueos nuevos. Implementado y probado localmente; pendiente de publicar. Sin commit/push, despliegue, migraciones, datos reales, comunicaciones ni Jobs/outreach/SMTP/WhatsApp.
+
+Siguiente paso: revisar duplicados cuando se sustituye email/teléfono por otro valor y normalizaciones equivalentes; comprobar que no se crean falsos negativos con fixtures. PostgreSQL propio de prueba pendiente.
+
+## 2026-11-29 — regresión de sustitución y normalización de duplicados
+- Retomado pendiente; sin AGENTS.md físico en repositorio/ancestros comprobados. Aplicadas instrucciones del chat. Sin procesos identificados del proyecto/vitest; bloqueo CreateNew adquirido. Conservados todos los cambios ajenos y .data/ sin abrir.
+- Oportunidad de cobertura: corrección anterior cubría borrado/omisión; faltaba sustitución por nuevo valor y equivalencia por normalización. Referencia enfocada aprobada antes de agregar pruebas; no se reprodujo un nuevo fallo de producto.
+- Implementado: cuatro pruebas de integración adicionales con PATCH/servicio/auth reales y persistencia simulada. Sustitución por email con mayúsculas/espacios o teléfono con formato bloquea duplicado normalizado sin escribir ni crear historial; sustitución única se guarda normalizada aunque el valor anterior esté duplicado, conservando responsable y seguimiento.
+- Medición sintética de regresión existente (100 borrados): antes 100 aceptados, 200 lecturas/200 escrituras simuladas, 11.081 ms; después mismos conteos, 10.706 ms. Consultas reales 0/0. Sin cambio de algoritmo ni afirmación de mejora de rendimiento.
+- Probado: suite completa 29 archivos/208 pruebas aprobadas; git diff --check aprobado. Solo cobertura modificada; no se repitió build, último aprobado el 28. Sin cambio visual. PostgreSQL, rollback y aislamiento real por usuario/organización siguen sin verificar.
+- Archivos: lib/__tests__/prospect-partial-edit-integration.test.ts; este registro; outputs/leads-seguimiento/2026-11-29/{before.json,after.json,reference-tests.txt,tests.txt}. Trabajo local recuperable.
+- Un intento; sin bloqueos nuevos. Pruebas implementadas y aprobadas; publicación pendiente. Sin commit/push, producción, migraciones, datos reales, mensajes ni Jobs/outreach/SMTP/WhatsApp. Verificación saludable sin acción requerida.
+
+Siguiente paso: retomar filtros y paginación; inspeccionar validación de límites/páginas y reproducir con datos sintéticos antes de modificar. PostgreSQL propio de prueba pendiente.
+
+## 2026-11-30 — límites de consulta estrictos
+- Retomado registro; sin AGENTS.md físico en repositorio/ancestros comprobados. Aplicadas instrucciones del chat. Sin procesos del proyecto/vitest identificados; bloqueo CreateNew adquirido; trabajo ajeno preservado.
+- Reproducción: parseLimit aceptaba prefijos de enteros (2.5, 10junk, 1e2) y números fuera de precisión segura. Cuatro casos fallaban, once pasaban. Prueba GET real, auth ficticia y cliente simulado. Primer intento de fixture falló por mock incompleto de env; segundo con mock parcial funcionó. Un intento de corrección de producto.
+- Implementado: exige dígitos decimales completos tras trim y entero seguro positivo; conserva fallback, ceros iniciales, espacios externos y máximo 100. No cambia permisos ni consultas válidas.
+- 100 solicitudes limit=10junk: antes 0 rechazadas/100 consultas simuladas/4.964 ms; después 100 rechazadas/0 consultas simuladas/4.236 ms. Consultas reales 0/0; no representa medición PostgreSQL ni latencia de producción.
+- Probado: 30 archivos/223 pruebas aprobadas; build exit 0; git diff --check aprobado. Sin cambio visual. Aislamiento real por usuario/organización no verificado.
+- Archivos: lib/prospects.ts; lib/__tests__/prospect-limit-validation.test.ts; este registro; outputs/leads-seguimiento/2026-11-30/{before.json,after.json,reference-tests.txt,tests.txt,build.txt,change.patch}.
+- Implementado y probado localmente; publicación pendiente. Sin commit/push, producción, migraciones, datos reales, mensajes ni Jobs/outreach/SMTP/WhatsApp.
+
+Siguiente paso: martes revisar bugs/seguridad en límites y filtros, ampliar contrato GET (auth/estado inválido) con fixtures; PostgreSQL propio de prueba sigue pendiente.
+
+## 2026-12-01 — martes: contrato seguro de filtros GET
+- Retomado pendiente. Sin AGENTS.md físico en repositorio/ancestros comprobados; aplicadas instrucciones del chat. Sin procesos identificados del proyecto/vitest; bloqueo CreateNew adquirido. Conservados cambios ajenos; .data/ sin abrir.
+- Oportunidad de cobertura demostrada: pruebas previas cubrían límites, faltaba validar autenticación antes de filtros y consulta exacta por estado. Revisión de código confirma requireBearer antes de procesar filtros y estados restringidos al conjunto existente. No se reprodujo fallo nuevo.
+- Implementado: ocho casos de integración local con GET/listProspects/auth reales y findMany simulado. Sin autenticación o con clave incorrecta: 401 sin consulta ni respuesta de validación de filtros. Estado inválido: 400 sin consulta. Cuatro estados válidos conservan where exacto y take=100; petición sin filtros limita a 20.
+- Medición sintética de 100 límites inválidos: antes 100 rechazados/0 consultas simuladas/5.322 ms; después 100/0/6.497 ms. Consultas reales 0/0. Sin cambio de producto ni afirmación de mejora de velocidad.
+- Probado: 30 archivos/231 pruebas aprobadas; git diff --check aprobado. Solo pruebas modificadas, no se repitió build; último build aprobado el 30. Sin cambios visuales. Aislamiento por usuario/organización en base real no verificado; esta prueba solo comprueba frontera de autenticación existente.
+- Archivos: lib/__tests__/prospect-limit-validation.test.ts; este registro; outputs/leads-seguimiento/2026-12-01/{before.json,after.json,reference-tests.txt,tests.txt}. Local recuperable.
+- Un intento, sin bloqueos nuevos. Cobertura implementada y probada; publicación pendiente. Sin commit/push, producción, datos reales, migraciones, mensajes ni Jobs/outreach/SMTP/WhatsApp. Verificación saludable sin acción requerida.
+
+Siguiente paso: inspeccionar paginación de dashboard en lib/data.ts y reproducir páginas fuera de rango/valores no finitos con fixtures, conservando filtros y orden estable. PostgreSQL propio de prueba pendiente.
+
+## 2026-12-02 — paginación inválida del dashboard
+- Retomado registro; ruta real localizada en lib/dashboard.ts (lib/data.ts del pendiente no existe). Sin AGENTS.md físico en repositorio/ancestros comprobados; instrucciones del chat aplicadas. Sin procesos identificados del proyecto/vitest; bloqueo CreateNew adquirido. Cambios ajenos preservados.
+- Reproducción propia local: ambos cargadores enviaban Infinity, NaN, negativos, fracciones o tamaño cero a consultas, o desactivaban paginación por falsy. 18 casos fallaban/4 pasaban. Cliente simulado; ninguna base real.
+- Implementado: helper compartido exige página/tamaño enteros positivos seguros y desplazamiento seguro antes de obtener cliente. Paginación opcional exige par válido si se suministra algún parámetro. Lectura intencionada sin ambos parámetros conserva contrato y evita count. Filtros/orden estable/página válida se conservan.
+- Medición 100 páginas Infinity: antes 200 consultas simuladas/0.321 ms; después 0/0.854 ms. Consultas reales 0/0. Corrección preventiva, no mejora de latencia demostrada.
+- Probado: 31 archivos/253 pruebas aprobadas; build exit 0; git diff --check aprobado. Sin cambio visual. No se verificó PostgreSQL, páginas válidas fuera del total ni aislamiento real usuario/organización.
+- Archivos: lib/dashboard.ts; lib/__tests__/dashboard-pagination-validation.test.ts; este registro; outputs/leads-seguimiento/2026-12-02/{before.json,after.json,reference-tests.txt,tests.txt,build.txt,change.patch}.
+- Un intento, sin bloqueos nuevos. Implementado y probado localmente; publicación pendiente. Sin commit/push, producción, migraciones, datos reales, mensajes ni Jobs/outreach/SMTP/WhatsApp.
+
+Siguiente paso: comprobar llamadas con paginación parcial y rangos grandes con fixtures, más filtros scheduledOnly/unscheduledOnly; revisar límites de desplazamiento admitidos por persistencia en entorno propio antes de definir política. PostgreSQL propio de prueba pendiente.
+
+## 2026-12-03 — filtros y paginación parcial
+- Retomado registro; sin AGENTS.md físico en repositorio/ancestros comprobados; instrucciones del chat aplicadas. Sin procesos identificados del proyecto/vitest; bloqueo CreateNew adquirido; trabajo ajeno preservado.
+- Oportunidad de cobertura: faltaban llamadas con parámetros parciales y coherencia de filtros entre filas y total tras la validación anterior. No se reprodujo fallo nuevo.
+- Implementado: cinco pruebas adicionales. Parámetros parciales rechazan antes del cliente; filtros scheduledOnly/unscheduledOnly mantienen where idéntico en listado/count y orden estable; página válida fuera del total conserva items vacío y total correcto. Persistencia simulada, ningún contacto real.
+- Referencia/verificación de 100 solicitudes inválidas: 0/0 consultas simuladas, 0/0 reales, 0.393/0.612 ms. Sin cambio de producto ni mejora de rendimiento afirmada. Rangos grandes que exceden capacidad real del proveedor no se verificaron: falta PostgreSQL propio de prueba; no se inventó política de límites.
+- Probado: 31 archivos/258 pruebas aprobadas; git diff --check aprobado. Solo pruebas; no se repitió build, último aprobado el 2. Sin cambio visual. No verifica aislamiento real usuario/organización ni permisos adicionales.
+- Archivos: lib/__tests__/dashboard-pagination-validation.test.ts; este registro; outputs/leads-seguimiento/2026-12-03/{before.json,after.json,reference-tests.txt,tests.txt}. Recuperables localmente.
+- Un intento; sin bloqueos nuevos. Cobertura implementada y probada; publicación pendiente. Sin commit/push, producción, migraciones, datos reales, mensajes ni Jobs/outreach/SMTP/WhatsApp. Verificación saludable sin acción requerida.
+
+Siguiente paso: revisar historial de contactos (orden estable y límite de eventos) con fixtures locales; demostrar oportunidad antes de modificar. PostgreSQL propio de prueba pendiente.
+
+## 2026-12-04 — orden estable del historial
+- Retomado registro; sin AGENTS.md físico en repositorio/ancestros comprobados; instrucciones del chat aplicadas. Sin procesos identificados del proyecto/vitest; bloqueo CreateNew adquirido. Cambios ajenos preservados.
+- Oportunidad reproducida con fixture propio: doce eventos con igual createdAt y dos órdenes físicos legales producían subconjuntos distintos al limitar a diez. Una prueba fallaba/una pasaba. Simulación de almacenamiento, no prueba PostgreSQL.
+- Implementado: historial de getProspectDetail ordena por createdAt descendente y desempata por id ascendente. Conserva límite diez, campos seleccionados y where por prospecto. Sin alterar eventos ni contactos.
+- Medición de 100 lecturas sintéticas: antes 100 consultas simuladas/1.421 ms; después 100/1.751 ms. Consultas reales 0/0; corrección de determinismo, sin mejora de rendimiento afirmada.
+- Probado: 32 archivos/260 pruebas aprobadas; build exit 0; git diff --check aprobado. Prueba confirma selección estable de diez eventos y serialización de fecha. Sin modificación visual; no se abrió interfaz porque el cambio es orden de datos y se validó contrato. PostgreSQL/aislamiento real por usuario/organización no verificados.
+- Archivos: lib/prospects.ts; lib/__tests__/prospect-history-order.test.ts; este registro; outputs/leads-seguimiento/2026-12-04/{before.json,after.json,reference-tests.txt,tests.txt,build.txt,change.patch}.
+- Un intento; sin bloqueos nuevos. Implementado y probado localmente; publicación pendiente. Sin commit/push, producción, migraciones, datos reales, mensajes ni Jobs/outreach/SMTP/WhatsApp.
+
+Siguiente paso: ampliar historial con fechas distintas y contacto inexistente/autenticación de GET detalle usando fixtures; comprobar aislamiento por id en contrato simulado. PostgreSQL propio de prueba pendiente.
+
+## 2026-12-05 — acceso y serialización del historial
+- Retomado registro; sin AGENTS.md físico en repositorio/ancestros comprobados, aplicadas instrucciones del chat. Sin procesos identificados del proyecto/vitest; bloqueo CreateNew adquirido. Trabajo ajeno preservado.
+- Oportunidad: historial estable cubierto por servicio, faltaba frontera GET detalle y fechas diferentes. Implementadas cuatro pruebas adicionales con GET/servicio/auth reales, credenciales ficticias y persistencia simulada. Sin auth o con clave errónea: 401 sin lecturas; contacto inexistente: 404 y where exacto por id; fechas diferentes conservan serialización y contrato de orden/límite diez.
+- No se reprodujo fallo nuevo ni se cambió producto. El mock proporciona eventos ya ordenados para fechas diferentes: se comprueba contrato de consulta/serialización, no ordenamiento real PostgreSQL ni aislamiento multiusuario.
+- Referencia/verificación 100 lecturas sintéticas: 100/100 consultas simuladas, 0/0 reales, 1.686/1.784 ms. Sin mejora de rendimiento afirmada.
+- Probado: 32 archivos/264 pruebas aprobadas; archivo enfocado repetido tras anotación de tipos; git diff --check aprobado. Solo pruebas, no se repitió build; último aprobado el 4. Sin cambios visuales.
+- Archivos: lib/__tests__/prospect-history-order.test.ts; este registro; outputs/leads-seguimiento/2026-12-05/{before.json,after.json,reference-tests.txt,tests.txt,focused-tests.txt}. Local recuperable.
+- Un intento, sin bloqueos nuevos. Cobertura implementada y probada; publicación pendiente. Sin commit/push, producción, datos reales, migraciones, mensajes ni Jobs/outreach/SMTP/WhatsApp. Verificación saludable sin acción requerida.
+
+Siguiente paso: revisar seguimiento de contactos sin próximo paso en filtros existentes, localizar oportunidad concreta y reproducir con fixtures antes de editar. PostgreSQL propio de prueba pendiente.
+
+## 2026-12-06 — datos de seguimiento sin próximo paso
+- Retomado registro; sin AGENTS.md físico en repositorio/ancestros comprobados; instrucciones del chat aplicadas. Sin procesos identificados del proyecto/vitest; bloqueo CreateNew adquirido. Cambios ajenos preservados.
+- Inspección: búsqueda de tabla incluye identidad, origen y estado; no existe filtro específico de próximo paso. No se añadió requisito nuevo ni interfaz. Cargadores ya seleccionan nextAction/owner/nextFollowupAt; oportunidad concreta de cobertura para no perder la diferencia entre seguimiento pendiente y asignado.
+- Implementado: dos pruebas sobre ambos cargadores reales con cliente simulado, filas sintéticas sin próximo paso/responsable/fecha y otra asignada. Verifican selección de campos, valores vacíos conservados, fecha serializada y estado/total intactos. No se reprodujo fallo nuevo ni se cambió producto.
+- Medición de regresión existente, 100 páginas inválidas: antes/después 0/0 consultas simuladas y 0/0 reales, 0.429/0.540 ms. No mide búsqueda de seguimiento ni demuestra mejora de rendimiento.
+- Probado: 32 archivos/266 pruebas aprobadas; git diff --check aprobado. Solo pruebas, no se repitió build; último aprobado el 4. Sin cambios visuales. PostgreSQL y aislamiento real usuario/organización no verificados.
+- Archivos: lib/__tests__/dashboard-pagination-validation.test.ts; este registro; outputs/leads-seguimiento/2026-12-06/{before.json,after.json,reference-tests.txt,tests.txt}. Local recuperable.
+- Un intento; sin bloqueos nuevos. Cobertura implementada y probada; publicación pendiente. Sin commit/push, producción, datos reales, migraciones, mensajes ni Jobs/outreach/SMTP/WhatsApp. Verificación saludable sin acción requerida.
+
+Siguiente paso: revisar orden estable en listProspects (API GET) frente al dashboard y demostrar empates con fixtures, conservando filtros y límite. PostgreSQL propio de prueba pendiente.
+
+## 2026-12-07 — orden estable en listado API
+- Retomado registro; sin AGENTS.md físico en repositorio/ancestros comprobados; instrucciones del chat aplicadas. Sin procesos identificados del proyecto/vitest; bloqueo CreateNew adquirido; cambios ajenos preservados.
+- Reproducción sintética: GET/listProspects reales con cliente simulado; tres contactos de igual createdAt y límite dos cambian de subconjunto al alternar orden físico permitido. Una prueba fallaba/23 pasaban antes del cambio. No es reproducción PostgreSQL.
+- Implementado: listProspects usa createdAt desc + id asc, patrón existente del dashboard. Conserva filtros, límite, campos seleccionados y autenticación. Una consulta por listado antes/después; no hay nuevas lecturas.
+- Referencia/verificación de regresión (100 límites inválidos): 100 rechazados, 0 consultas simuladas/reales en ambas fases, 3.485/4.335 ms. Esta medición corresponde al rechazo de límites, no al coste del orden en base; no se afirma mejora de rendimiento del listado. Empates verifican mismo subconjunto después.
+- Probado: 32 archivos/267 pruebas aprobadas; git diff --check aprobado. Build registrado por separado. Sin cambio visual. Aislamiento real usuario/organización y coste PostgreSQL no verificados.
+- Archivos: lib/prospects.ts; lib/__tests__/prospect-limit-validation.test.ts; este registro; outputs/leads-seguimiento/2026-12-07/{before.json,after.json,reference-tests.txt,tests.txt,build.txt,change.patch}.
+- Un intento, sin bloqueos nuevos. Implementado y probado localmente; publicación pendiente. Sin commit/push, producción, migraciones, datos reales, mensajes ni Jobs/outreach/SMTP/WhatsApp.
+
+Siguiente paso: martes revisar exposición de errores de GET listado/detalle con fallos de persistencia simulados; demostrar respuesta actual antes de corregir. PostgreSQL propio de prueba pendiente.
+- Validación adicional: build aprobado (exit 0).
+
+## 2026-12-08 — martes: errores seguros del listado
+- Retomado pendiente. Sin AGENTS.md físico en repositorio/ancestros comprobados; instrucciones del chat aplicadas. Sin procesos identificados del proyecto/vitest; bloqueo CreateNew adquirido; cambios ajenos preservados.
+- Reproducido en entorno propio local: GET listado/servicio/auth reales y persistencia simulada. Error de base ficticio se devolvía literalmente en respuesta 500. Una prueba fallaba/25 pasaban; ningún acceso a producción o tercero.
+- Implementado: GET listado devuelve mensaje genérico existente y conserva código PROSPECT_LIST_FAILED/500; ya no expone error.message de persistencia. No cambia consultas, filtros, límites ni autorización. Alcance acotado al listado; GET detalle conserva pendiente separado.
+- 100 fallos sintéticos: antes 100 respuestas exponían detalle ficticio, 100 consultas simuladas/5.868 ms; después 0 exposiciones, 100 consultas simuladas/8.526 ms. Consultas reales 0/0; no es mejora de rendimiento ni medición de producción.
+- Probado: 32 archivos/269 pruebas aprobadas; build exit 0; git diff --check aprobado. Regresiones de auth, filtros, límites y orden cubiertas en suite. Sin cambio visual. No se verificó aislamiento real usuario/organización ni PostgreSQL.
+- Archivos: app/api/prospects/route.ts; lib/__tests__/prospect-limit-validation.test.ts; este registro; outputs/leads-seguimiento/2026-12-08/{before.json,after.json,reference-tests.txt,tests.txt,build.txt,change.patch}.
+- Un intento, sin bloqueos nuevos. Implementado y probado localmente; publicación pendiente. Sin commit/push, despliegue, datos reales, migraciones, mensajes ni Jobs/outreach/SMTP/WhatsApp.
+
+Siguiente paso: revisar GET detalle para errores de persistencia sin confundir contacto inexistente con fallo interno; reproducir y conservar 404 legítimo. PostgreSQL propio de prueba pendiente.
+
+## 2026-12-09 — errores seguros de detalle
+- Retomado pendiente; sin AGENTS.md físico en repositorio/ancestros comprobados; instrucciones del chat aplicadas. Sin procesos identificados del proyecto/vitest; bloqueo CreateNew adquirido; trabajo ajeno preservado.
+- Reproducción propia local: GET detalle/servicio/auth reales y cliente simulado. Error ficticio de persistencia exponía detalles y respondía 404. Una prueba fallaba/siete pasaban; ningún acceso externo.
+- Implementado: error de dominio ProspectNotFoundError solo para ausencia en getProspectDetail; ruta conserva 404 legítimo y responde mensaje genérico/500 para otros errores. No cambia autenticación, selección, consultas ni historial.
+- 100 fallos sintéticos: antes 100 exposiciones, 0 respuestas 500, 100 consultas simuladas/5.482 ms; después 0 exposiciones, 100 respuestas 500, 100 consultas simuladas/6.047 ms. Consultas reales 0/0; sin afirmación de mejora de rendimiento.
+- Probado: 32 archivos/271 pruebas aprobadas; git diff --check aprobado. Suite conserva 404 legítimo, acceso autorizado/no autorizado y serialización del historial. Build registrado al terminar. Sin cambio visual; PostgreSQL/aislamiento real usuario/organización no verificados.
+- Archivos: lib/prospect-errors.ts; lib/prospects.ts; app/api/prospects/[id]/route.ts; lib/__tests__/prospect-history-order.test.ts; este registro; outputs/leads-seguimiento/2026-12-09/{before.json,after.json,reference-tests.txt,tests.txt,build.txt,change.patch}.
+- Un intento, sin bloqueos nuevos. Implementado y probado localmente; publicación pendiente. Sin commit/push, producción, migraciones, datos reales, mensajes ni Jobs/outreach/SMTP/WhatsApp.
+
+Siguiente paso: revisar consumidores de getProspectDetail y respuesta de error tipada ante ausencia; ampliar regresión sin tocar otros flujos. PostgreSQL propio de prueba pendiente.
+- Validación adicional: build aprobado (exit 0).

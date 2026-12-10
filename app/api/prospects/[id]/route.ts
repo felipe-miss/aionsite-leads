@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import { ok, fail } from "@/lib/api";
 import { requireBearer } from "@/lib/auth";
+import { ProspectNotFoundError } from "@/lib/prospect-errors";
 import { DATABASE_ENV_KEYS, formatMissingEnvError } from "@/lib/env";
 import { getProspectDetail, softDeleteProspect, updateProspect } from "@/lib/prospects";
 
@@ -31,10 +32,11 @@ export async function GET(request: NextRequest, context: ProspectRouteContext) {
 
     return ok({ item });
   } catch (error) {
+    const notFound = error instanceof ProspectNotFoundError;
     return fail(
       "PROSPECT_GET_FAILED",
-      error instanceof Error ? error.message : "No se pudo obtener el prospecto.",
-      404
+      notFound ? "Prospecto no encontrado." : "No se pudo obtener el prospecto.",
+      notFound ? 404 : 500
     );
   }
 }
@@ -54,8 +56,12 @@ export async function PATCH(request: NextRequest, context: ProspectRouteContext)
 
   try {
     const { id } = await context.params;
-    const payload = (await request.json().catch(() => ({}))) as Record<string, unknown>;
-    const item = await updateProspect(id, {
+    const input: unknown = await request.json().catch(() => null);
+    if (!input || typeof input !== "object" || Array.isArray(input)) {
+      return fail("INVALID_PAYLOAD", "El cuerpo debe ser un objeto JSON válido.", 400);
+    }
+    const payload = input as Record<string, unknown>;
+    const fields = Object.fromEntries(Object.entries({
       name: typeof payload.name === "string" ? payload.name : undefined,
       contactName: typeof payload.contactName === "string" ? payload.contactName : undefined,
       city: typeof payload.city === "string" ? payload.city : undefined,
@@ -101,7 +107,11 @@ export async function PATCH(request: NextRequest, context: ProspectRouteContext)
       businessStatus:
         typeof payload.businessStatus === "string" ? payload.businessStatus : undefined,
       source: typeof payload.source === "string" ? payload.source : undefined,
-    });
+    }).filter(([, value]) => value !== undefined));
+    if (!Object.keys(fields).length) {
+      return fail("INVALID_PAYLOAD", "No se enviaron campos editables.", 400);
+    }
+    const item = await updateProspect(id, fields);
 
     return ok({ item });
   } catch (error) {

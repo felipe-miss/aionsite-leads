@@ -31,6 +31,9 @@ export async function POST(request: NextRequest, context: ProspectRouteContext) 
 
     return ok({ result });
   } catch (error) {
+    if (error && typeof error === "object" && "code" in error && error.code === "P2025") {
+      return fail("PROSPECT_CONFLICT", "El prospecto cambió durante la acción. Actualiza la página y revisa su estado.", 409);
+    }
     return fail(
       "PROSPECT_APPROVE_FAILED",
       error instanceof Error ? error.message : "No se pudo aprobar el prospecto.",

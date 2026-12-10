@@ -190,15 +190,24 @@ function serializeActivityItem(item: {
   };
 }
 
+function paginationOffset(page: number, pageSize: number) {
+  const skip = (page - 1) * pageSize;
+  if (!Number.isSafeInteger(page) || page < 1 ||
+      !Number.isSafeInteger(pageSize) || pageSize < 1 || !Number.isSafeInteger(skip)) {
+    throw new Error("La paginación no es válida.");
+  }
+  return skip;
+}
+
 export async function getPaginatedProspects(options: {
   statuses: string[];
   page: number;
   pageSize: number;
   orderBy?: "createdAt" | "lastCheckedAt" | "lastContactedAt";
 }): Promise<{ items: DashboardProspect[]; totalCount: number }> {
-  const prisma = getPrismaClient();
   const { statuses, page, pageSize, orderBy = "createdAt" } = options;
-  const skip = (page - 1) * pageSize;
+  const skip = paginationOffset(page, pageSize);
+  const prisma = getPrismaClient();
 
   const statusFilter = statuses as ProspectStatus[];
 
@@ -224,7 +233,6 @@ export async function getProspectsByStatuses(options: {
   page?: number;
   pageSize?: number;
 }): Promise<{ items: DashboardProspect[]; totalCount: number }> {
-  const prisma = getPrismaClient();
   const {
     statuses,
     orderBy = "createdAt",
@@ -233,22 +241,24 @@ export async function getProspectsByStatuses(options: {
     page,
     pageSize,
   } = options;
+  const paginated = page !== undefined || pageSize !== undefined;
+  const skip = paginated ? paginationOffset(page!, pageSize!) : undefined;
+  const prisma = getPrismaClient();
   const statusFilter = statuses as ProspectStatus[];
   const where = {
     status: { in: statusFilter },
     ...(scheduledOnly ? { scheduledSendAt: { gt: new Date() } } : {}),
     ...(unscheduledOnly ? { scheduledSendAt: null } : {}),
   };
-  const paginated = Boolean(page && pageSize);
 
   const [items, totalCount] = await Promise.all([
     prisma.prospect.findMany({
       where,
       select: DASHBOARD_PROSPECT_SELECT,
       orderBy: [{ [orderBy]: "desc" }, { id: "asc" }],
-      ...(page && pageSize
+      ...(paginated
         ? {
-            skip: Math.max(0, (page - 1) * pageSize),
+            skip,
             take: pageSize,
           }
         : {}),
