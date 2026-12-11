@@ -25,6 +25,7 @@ import { normalizeEmail } from "@/lib/normalizers";
 import { getTimeZoneParts } from "@/lib/mexico-city-time";
 import { getProspectTimeZone } from "@/lib/prospect-timezone";
 import { getCrawlEmailReport } from "@/lib/prospect-crawls";
+import { getCrossChannelBlock } from "@/lib/contact-guard";
 import { addEmailTracking, isEmailTrackingConfigured } from "@/lib/email-tracking";
 import {
   countEmailsSentToday,
@@ -654,6 +655,24 @@ export async function sendInitialProspectEmails(
       continue;
     }
 
+    const crossChannelBlock = await getCrossChannelBlock(record.id, "initial", now);
+    if (crossChannelBlock) {
+      summary.skippedPreviouslySent += 1;
+      await updateProspectWithEvent({
+        prospectId: record.id,
+        status: record.status,
+        eventType: "send_skipped",
+        lastError: `Skipped: ${crossChannelBlock}`,
+        metadata: {
+          fromStatus: record.status,
+          toStatus: record.status,
+          note: "Skipped to keep one contact per prospect (re-checked right before sending)",
+          reason: crossChannelBlock,
+        } as Prisma.InputJsonObject,
+      });
+      continue;
+    }
+
     try {
       const sentAt = new Date();
       const crawlReport = await getProspectCrawlAttachment(record.id, record.crawlSiteRunId);
@@ -873,6 +892,28 @@ export async function sendDueFollowupEmails(
         } as Prisma.InputJsonObject,
       });
 
+      continue;
+    }
+
+    const followupBlock = await getCrossChannelBlock(record.id, "followup", now);
+    if (followupBlock) {
+      summary.blocked += 1;
+      const skipReason = `Skipped follow-up: ${followupBlock}`;
+      if (!isRepeatedSkip(record, skipReason)) {
+        await updateProspectWithEvent({
+          prospectId: record.id,
+          status: record.status,
+          eventType: "followup_skipped",
+          lastError: skipReason,
+          metadata: {
+            fromStatus: record.status,
+            toStatus: record.status,
+            note: "Skipped follow-up because WhatsApp reached this prospect recently",
+            reason: followupBlock,
+            followupStage: record.followupStage,
+          } as Prisma.InputJsonObject,
+        });
+      }
       continue;
     }
 
